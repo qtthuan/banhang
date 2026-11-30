@@ -1075,7 +1075,7 @@ body:before, body:after {
 /* Nút MANG ĐI và BÀN */
 .customer-type-btn {
     min-height: 46px !important;
-    font-size: 14px !important;
+    font-size: 16px !important;
     font-weight: 600;
     padding: 8px 12px !important;
 }
@@ -1107,9 +1107,9 @@ body:before, body:after {
 }
 
 .customer-type-btn.active {
-    background: #428bca !important;
+    background: #ca4247  !important;
     color: #fff !important;
-    border-color: #357ebd !important;
+    border-color: #35bd52 !important;
 }
 
 .customer-type-btn:not(.active) {
@@ -2108,4 +2108,120 @@ ul.ob.pos-suspended-grid > li.pos-suspended-item {
 
 .table-selected-pulse {
     animation: tableSelectedPulse 1.5s ease-in-out infinite;
+}
+/* =========================================
+   TỔNG KẾT THANH TOÁN
+========================================= */
+
+#payment-summary-table {
+    width: 100%;
+    border-collapse: collapse !important;
+    background: #fff !important;
+}
+
+/* Khu vực tổng tiền */
+#payment-summary-table .payment-summary-total-row td {
+    border: none !important;
+    background: #fff !important;
+    padding: 10px 10px 12px !important;
+    text-align: center !important;
+}
+
+/* Tiêu đề TỔNG TIỀN */
+.payment-total-title {
+    display: inline-block;
+    background: #287d36;
+    color: #fff;
+    font-size: 25px;
+    font-weight: 800;
+    padding: 10px 35px;
+    border-radius: 40px;
+    margin-bottom: 15px;
+}
+
+/* Số tiền tổng */
+.payment-total-amount {
+    display: block;
+}
+
+#payment-summary-table #twt {
+    display: inline-block;
+    background: #287d36;
+    color: #fff !important;
+    font-size: 24px !important;
+    font-weight: 900 !important;
+    padding: 8px 30px;
+    border-radius: 34px;
+}
+
+#payment-summary-table #twt::after {
+    content: "đ";
+}
+
+/* Số lượng món */
+.payment-total-items {
+    color: #ed3434;
+    font-size: 24px;
+    font-weight: 800;
+}
+
+#payment-summary-table #item_count::after {
+    content: " Món";
+}
+
+/* Khách đưa và tiền thối */
+#payment-summary-table .payment-summary-large-row td {
+    background: #fff !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    border-top: 1px solid #cbd3dc !important;
+    border-bottom: 1px solid #cbd3dc !important;
+    padding: 5px 12px !important;
+    font-size: 25px !important;
+    color: #65717f !important;
+}
+
+#payment-summary-table #total_paying,
+#payment-summary-table #balance {
+    font-size: 32px !important;
+    font-weight: 800 !important;
+}
+
+#payment-summary-table #total_paying {
+    color: #111 !important;
+}
+
+#payment-summary-table #balance {
+    color: #ed3434 !important;
+    font-size: 40px !important;
+}
+/* TỪNG CHỮ SỐ TIỀN THỐI BẬT NẢY */
+@keyframes balanceDigitPop {
+    0% {
+        transform: translateY(18px) scale(0.5);
+        opacity: 0;
+    }
+
+    60% {
+        transform: translateY(-7px) scale(1.2);
+        opacity: 1;
+    }
+
+    80% {
+        transform: translateY(3px) scale(0.95);
+    }
+
+    100% {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+    }
+}
+
+#payment-summary-table .balance-digit {
+    display: inline-block;
+}
+
+#payment-summary-table #balance.has-change .balance-digit {
+    animation: balanceDigitPop 0.65s ease-out both;
+    color: #ed3434;
 }

@@ -837,20 +837,41 @@ var IS_CUSTOMER_SCREEN_CONTROLLER =
                         </div>
                         <div class="clearfir"></div>
                         <div class="font16">
-                            <table class="table table-bordered table-condensed table-striped" style="margin-bottom: 10px; margin-top: 25px;">
+                            <table id="payment-summary-table" class="table table-bordered table-condensed table-striped" style="margin-bottom: 10px; margin-top: 25px;">
                                 <tbody>
-                                <tr>
-                                    <td width="25%"><?=lang("total_items");?></td>
-                                    <td width="25%" class="text-right"><span id="item_count" style="font-size: 22px;color: #f52929;">0.00</span></td>
-                                    <td width="25%"><?=lang("total_payable");?></td>
-                                    <td width="25%" class="text-right"><span id="twt" style="font-size: 22px;color: #f52929;">0.00</span></td>
-                                </tr>
-                                <tr>
-                                    <td><?=lang("total_paying");?></td>
-                                    <td class="text-right"><span id="total_paying" style="font-size: 19px;color: #00aa9a">0.00</span></td>
-                                    <td><?=lang("balance");?></td>
-                                    <td class="text-right"><span id="balance" style="font-size: 20px;color: #0a68b4;">0.00</span></td>
-                                </tr>
+
+                                    <!-- TỔNG TIỀN VÀ SỐ MÓN -->
+                                    <tr class="payment-summary-total-row">
+                                        <td colspan="4" class="text-center">
+                                            <div class="payment-total-items">
+                                                <span id="item_count">0</span>
+                                            </div>
+                                            <div class="payment-total-amount">
+                                                <span id="twt">0.00</span>
+                                            </div>                       
+                                        </td>
+                                    </tr>
+
+                                    <!-- KHÁCH ĐƯA -->
+                                    <tr class="payment-summary-large-row payment-customer-given-row">
+                                        <td colspan="2">
+                                            <?=lang("total_paying");?>
+                                        </td>
+                                        <td colspan="2" class="text-right">
+                                            <span id="total_paying">0.00</span>
+                                        </td>
+                                    </tr>
+
+                                    <!-- TIỀN THỐI -->
+                                    <tr class="payment-summary-large-row payment-change-row">
+                                        <td colspan="2">
+                                            <?=lang("balance");?>
+                                        </td>
+                                        <td colspan="2" class="text-right">
+                                            <span id="balance">0.00</span>
+                                        </td>
+                                    </tr>
+
                                 </tbody>
                             </table>
                             <div class="clearfix"></div>
@@ -858,7 +879,7 @@ var IS_CUSTOMER_SCREEN_CONTROLLER =
                         <div class="row">
                             <div class="col-sm-8">
 
-                                <span id="number_to_string_1" style="color:#008000; font-size: 16px;"></span>
+                                <span id="number_to_string_1" style="color:#008000; font-size: 20px;"></span>
 
                             </div>
                         </div>
@@ -2840,6 +2861,28 @@ var lang = {
             //syncCustomerPaymentScreen();
         });
 
+        // Hiệu ứng từng chữ số tiền thối
+        function updateBalanceDisplay(amount) {
+            var formatted = formatMoney(amount);
+
+            if (amount > 0) {
+                var html = '';
+
+                formatted.split('').forEach(function(char, index) {
+                    if (/[0-9]/.test(char)) {
+                        html += '<span class="balance-digit" style="animation-delay: '
+                            + (index * 0.08) + 's">' + char + '</span>';
+                    } else {
+                        html += char;
+                    }
+                });
+
+                $('#balance').html(html).addClass('has-change');
+            } else {
+                $('#balance').text(formatted).removeClass('has-change');
+            }
+        }
+
         function calculateTotals() {
 
             var total_paying = 0;
@@ -2852,12 +2895,14 @@ var lang = {
             //console.log(' - cash_used: ' + cash_used);
             $('#number_to_string_1').text(upperFirst(NUMBERTOSTRING.read(total_paying)) + ' đồng')
             <?php if ($pos_settings->rounding) {?>
-                $('#balance').text(formatMoney((total_paying - round_total) + cash_used));
+                //$('#balance').text(formatMoney((total_paying - round_total) + cash_used));
+                updateBalanceDisplay((total_paying - round_total) + cash_used);
                 $('#balance_' + pi).val(formatDecimal((total_paying - round_total) + cash_used));
                 total_paid = total_paying;
                 grand_total = round_total;
             <?php } else {?>
-                $('#balance').text(formatMoney(total_paying - gtotal));
+                //$('#balance').text(formatMoney(total_paying - gtotal));
+                updateBalanceDisplay(total_paying - gtotal);
                 $('#balance_' + pi).val(formatDecimal(total_paying - gtotal));
                 total_paid = total_paying;
                 grand_total = gtotal;

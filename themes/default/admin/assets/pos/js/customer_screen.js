@@ -742,11 +742,31 @@ function renderPaymentCash(data)
         '<div class="payment-info">' +
             '<span class="payment-label">Tiền thối</span>' +
             '<span class="payment-change">' +
-                formatMoney(data.change || 0) +
+                animateChangeDigits(data.change || 0) +
             '</span>' +
         '</div>'
 
     );
+}
+
+function animateChangeDigits(amount)
+{
+    var value = formatMoney(amount);
+
+    if (Number(amount) <= 0) {
+        return value;
+    }
+
+    return value.split('').map(function(char, index) {
+
+        if (/[0-9]/.test(char)) {
+            return '<span class="change-digit" style="animation-delay: '
+                + (index * 0.08) + 's">' + char + '</span>';
+        }
+
+        return char;
+
+    }).join('');
 }
 
 function renderPaymentBank(data)
