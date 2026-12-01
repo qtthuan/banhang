@@ -926,7 +926,7 @@ body{
 .payment-box{
 
     width:88%;
-    height:82%;
+    height:95%;
 
     background:#fff;
 
@@ -1190,9 +1190,9 @@ body{
 
 .payment-qr{
 
-    width:200px;
+    width:240px;
 
-    height:200px;
+    height:240px;
 
 }
 
