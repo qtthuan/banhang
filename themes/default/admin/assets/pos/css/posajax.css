@@ -2225,3 +2225,201 @@ ul.ob.pos-suspended-grid > li.pos-suspended-item {
     animation: balanceDigitPop 0.65s ease-out both;
     color: #ed3434;
 }
+/* =========================================
+   QUẢN LÝ BÀN - TOOLBAR
+========================================= */
+
+.table-floor-header .table-floor-add-wrap {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.table-floor-header .table-floor-add-wrap > button {
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+#btnEditFloorTables:disabled,
+#btnDeleteFloorTables:disabled,
+#btnAddFloorTable:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+
+/* =========================================
+   CHẾ ĐỘ SỬA TÊN BÀN
+========================================= */
+
+#tableList.floor-table-edit-mode .floor-table-btn {
+    cursor: text !important;
+    border: 2px dashed #2878d0 !important;
+}
+
+.floor-table-edit-input {
+    width: 90%;
+    max-width: 100%;
+    height: 34px;
+    padding: 4px 6px;
+    border: 2px solid #2878d0;
+    border-radius: 5px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 700;
+    text-transform: uppercase;
+    outline: none;
+    z-index: 10;
+}
+
+
+/* =========================================
+   CHẾ ĐỘ XÓA BÀN
+========================================= */
+
+#tableList.floor-table-delete-mode .floor-table-btn {
+    cursor: grab !important;
+    border: 2px dashed #dc3545 !important;
+    animation: floorDeletePulse 1.2s infinite;
+}
+
+@keyframes floorDeletePulse {
+    0%, 100% {
+        box-shadow: 0 0 3px rgba(220,53,69,.2);
+    }
+    50% {
+        box-shadow: 0 0 12px rgba(220,53,69,.65);
+    }
+}
+
+
+/* =========================================
+   THÙNG RÁC Ở GIỮA MODAL
+========================================= */
+
+#tableModal .modal-body {
+    position: relative;
+}
+
+.floor-table-trash {
+    display: none;
+    position: absolute;
+    z-index: 2000;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 270px;
+    padding: 22px 15px;
+    text-align: center;
+    background: rgba(255,255,255,.97);
+    border: 2px dashed #dc3545;
+    border-radius: 16px;
+    box-shadow: 0 8px 30px rgba(0,0,0,.2);
+    color: #dc3545;
+    transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.floor-table-trash > i {
+    display: block;
+    font-size: 58px;
+    margin-bottom: 12px;
+}
+
+.floor-table-trash > div {
+    font-weight: 800;
+    font-size: 14px;
+    margin-bottom: 15px;
+}
+
+.floor-table-trash.drag-over {
+    transform: translate(-50%, -50%) scale(1.08);
+    background: #fff1f1;
+    box-shadow: 0 0 25px rgba(220,53,69,.4);
+}
+
+#btnFinishDeleteTables {
+    min-width: 130px;
+    font-weight: 700;
+    border-radius: 7px;
+}
+
+
+/* =========================================
+   GÓC KÉO THAY ĐỔI KÍCH THƯỚC
+========================================= */
+
+#tableList .floor-table-btn {
+    box-sizing: border-box;
+    overflow: visible;
+}
+
+.floor-table-resize-handle {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 20px;
+    height: 20px;
+    z-index: 30;
+    border: 2px solid #fff;
+    border-radius: 5px 0 8px 0;
+    background: #2878d0;
+    cursor: nwse-resize;
+    touch-action: none;
+}
+
+.floor-table-resize-handle::after {
+    content: "";
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid #fff;
+    border-bottom: 2px solid #fff;
+}
+
+#tableList.floor-table-edit-mode .floor-table-resize-handle,
+#tableList.floor-table-delete-mode .floor-table-resize-handle {
+    display: none;
+}
+
+/* Bàn đang được kéo phải nổi lên trên thùng rác */
+.floor-table-btn.is-dragging {
+    position: absolute !important;
+    z-index: 99999 !important;
+    opacity: 0.95;
+    pointer-events: none;
+}
+
+/* Khu vực thùng rác */
+.floor-table-trash {
+    position: absolute;
+    z-index: 9000;
+}
+
+/* Khi kéo bàn vào vùng xóa */
+.floor-table-trash.drag-over {
+    background: rgba(220, 53, 69, 0.18);
+    border: 2px dashed #dc3545;
+}
+/* Chỉ hiện tay nắm thay đổi kích thước khi bật Sửa bàn */
+.floor-table-resize-handle {
+    display: none;
+}
+
+#tableList.floor-table-edit-mode .floor-table-resize-handle {
+    display: block;
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 17px;
+    height: 17px;
+    background: #1677ff;
+    border: 2px solid #fff;
+    border-radius: 4px 0 4px 0;
+    cursor: nwse-resize;
+    z-index: 10;
+}

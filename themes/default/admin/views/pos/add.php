@@ -1456,6 +1456,14 @@ var IS_CUSTOMER_SCREEN_CONTROLLER =
                         <i class="fa fa-plus"></i> THÊM BÀN
                     </button>
 
+                    <button type="button" class="btn btn-primary" id="btnEditFloorTables">
+                        <i class="fa fa-pencil"></i> SỬA BÀN
+                    </button>
+
+                    <button type="button" class="btn btn-danger" id="btnDeleteFloorTables">
+                        <i class="fa fa-trash"></i> XÓA BÀN
+                    </button>
+
                     <div id="addFloorTableForm" class="add-floor-table-form" style="display:none;">
                         <div class="add-floor-table-title">THÊM BÀN MỚI</div>
 
@@ -1497,6 +1505,16 @@ var IS_CUSTOMER_SCREEN_CONTROLLER =
 
                 <div id="tableList" class="table-floor-canvas">
                     <div class="text-center">Đang tải sơ đồ bàn...</div>
+                </div>
+
+                <div id="floorTableTrash" class="floor-table-trash">
+                    <i class="fa fa-trash"></i>
+                    <div>KÉO BÀN VÀO ĐÂY ĐỂ XÓA</div>
+
+                    <button type="button" id="btnFinishDeleteTables"
+                            class="btn btn-default">
+                        XÓA XONG
+                    </button>
                 </div>
 
                 <div class="table-floor-hint">
@@ -1631,8 +1649,15 @@ var lang = {
                         'class="table-select-btn floor-table-btn" ' +
                         'data-id="' + table.id + '" ' +
                         'data-name="' + tableName + '" ' +
+                        'data-width="' + (table.width_px || 125) + '" ' +
+                        'data-height="' + (table.height_px || 85) + '" ' +
                         'style="left:' + x + '%;top:' + y + '%;">' +
+
                         '<span class="floor-table-name">' + tableName + '</span>' +
+
+                        '<span class="floor-table-resize-handle" ' +
+                        'title="Kéo để đổi kích thước"></span>' +
+
                         '</button>';
                 });
 
@@ -1641,6 +1666,15 @@ var lang = {
                 }
 
                 $('#tableList').html(html);
+
+                // Áp dụng kích thước bàn từ database
+                $('#tableList .floor-table-btn').each(function () {
+                    var width = parseInt($(this).attr('data-width'), 10) || 125;
+                    var height = parseInt($(this).attr('data-height'), 10) || 85;
+
+                    this.style.setProperty('width', width + 'px', 'important');
+                    this.style.setProperty('height', height + 'px', 'important');
+                });
             },
 
             error: function () {
@@ -1781,6 +1815,10 @@ var lang = {
 
     $(document).on('click', '.table-select-btn', function () {
 
+        if (floorTableMode !== 'normal') {
+            return;
+        }
+
         if (floorTableWasDragged) {
             return;
         }
@@ -1817,12 +1855,469 @@ var lang = {
     ========================================= */
 
     var floorDrag = null;
+    var floorResize = null;
     var floorTableWasDragged = false;
+    var floorTableMode = 'normal';
+    
+    // BẬT / TẮT CHẾ ĐỘ SỬA TÊN
+    $(document).on('click', '#btnEditFloorTables', function () {
 
+        if (floorTableMode === 'edit') {
+            saveAllFloorTableNames();
+            return;
+        }
+
+        floorTableMode = 'edit';
+
+        $('#btnEditFloorTables')
+            .removeClass('btn-primary')
+            .addClass('btn-success')
+            .html('<i class="fa fa-save"></i> LƯU');
+
+        $('#btnDeleteFloorTables').prop('disabled', true);
+        $('#btnAddFloorTable').prop('disabled', true);
+
+        $('#tableList').addClass('floor-table-edit-mode');
+
+        showFloorTableNotice(
+            'Chạm vào từng bàn để sửa tên, sau đó bấm LƯU.',
+            'success'
+        );
+    });
+
+
+    // Chạm bàn để hiện ô nhập tên
+    $(document).on('click', '#tableList .floor-table-btn', function (e) {
+
+        if (floorTableMode !== 'edit') return;
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        var $table = $(this);
+
+        if ($table.find('.floor-table-edit-input').length) return;
+
+        var oldName = $table.attr('data-name');
+
+        $table.find('.floor-table-name').hide();
+
+        $('<input>', {
+            type: 'text',
+            class: 'floor-table-edit-input',
+            maxlength: 100,
+            value: oldName
+        }).appendTo($table).focus().select();
+    });
+
+
+    // Lưu tất cả tên bàn đã sửa
+    function saveAllFloorTableNames() {
+
+        var updates = [];
+
+        var invalidName = false;
+
+        $('#tableList .floor-table-edit-input').each(function () {
+
+            var $input = $(this);
+            var $table = $input.closest('.floor-table-btn');
+
+            var oldName = $table.attr('data-name');
+            var newName = $.trim($input.val()).toUpperCase();
+
+            if (newName === '') {
+                invalidName = true;
+                showFloorTableNotice('Tên bàn không được để trống.', 'error');
+                $input.focus();
+                return false;
+            }
+
+            if (newName !== oldName) {
+                updates.push({
+                    id: $table.attr('data-id'),
+                    name: newName,
+                    table: $table
+                });
+            }
+        });
+
+        if (invalidName) return;
+
+        if (updates.length === 0) {
+            finishFloorTableEdit();
+            showFloorTableNotice('Không có tên bàn nào thay đổi.', 'success');
+            return;
+        }
+
+        $('#btnEditFloorTables').prop('disabled', true).text('ĐANG LƯU...');
+
+        // Gọi lần lượt API renameTable có sẵn trong Pos.php
+        var index = 0;
+
+        function saveNext() {
+
+            if (index >= updates.length) {
+                finishFloorTableEdit();
+                loadTableList();
+                showFloorTableNotice('Đã cập nhật tên bàn thành công.', 'success');
+                return;
+            }
+
+            var item = updates[index];
+
+            var postData = {
+                id: item.id,
+                table_name: item.name
+            };
+
+            postData[csrfName] = csrfHash;
+
+            $.ajax({
+                type: 'POST',
+                url: "<?=admin_url('pos/renameTable');?>",
+                data: postData,
+                dataType: 'json',
+
+                success: function (response) {
+
+                    if (response && response.csrf_hash) {
+                        csrfHash = response.csrf_hash;
+                    }
+
+                    if (!response || !response.success) {
+                        $('#btnEditFloorTables').prop('disabled', false);
+
+                        showFloorTableNotice(
+                            response && response.message
+                                ? response.message
+                                : 'Không thể đổi tên bàn.',
+                            'error'
+                        );
+
+                        return;
+                    }
+
+                    // Cập nhật tên bàn đang được chọn
+                    if (localStorage.getItem('table_id') == item.id) {
+                        localStorage.setItem('table_name', item.name);
+                        $('#btn_ban').text(item.name);
+                    }
+
+                    index++;
+                    saveNext();
+                },
+
+                error: function () {
+                    $('#btnEditFloorTables').prop('disabled', false);
+                    showFloorTableNotice('Lỗi kết nối khi lưu tên bàn.', 'error');
+                }
+            });
+        }
+
+        saveNext();
+    }
+
+
+    function finishFloorTableEdit() {
+
+        floorTableMode = 'normal';
+
+        $('#btnEditFloorTables')
+            .prop('disabled', false)
+            .removeClass('btn-success')
+            .addClass('btn-primary')
+            .html('<i class="fa fa-pencil"></i> SỬA BÀN');
+
+        $('#btnDeleteFloorTables').prop('disabled', false);
+        $('#btnAddFloorTable').prop('disabled', false);
+
+        $('#tableList').removeClass('floor-table-edit-mode');
+
+        $('#tableList .floor-table-edit-input').remove();
+
+        $('#tableList .floor-table-name').show();
+    }
+
+    // BẬT CHẾ ĐỘ XÓA
+    $(document).on('click', '#btnDeleteFloorTables', function () {
+
+        floorTableMode = 'delete';
+
+        $('#btnDeleteFloorTables')
+            .removeClass('btn-danger')
+            .addClass('btn-warning')
+            .html('<i class="fa fa-trash"></i> ĐANG XÓA');
+
+        $('#btnEditFloorTables').prop('disabled', true);
+        $('#btnAddFloorTable').prop('disabled', true);
+
+        $('#tableList').addClass('floor-table-delete-mode');
+
+        $('#floorTableTrash').stop(true, true).fadeIn(250);
+
+        showFloorTableNotice(
+            'Kéo bàn vào thùng rác để xóa bàn.',
+            'error'
+        );
+    });
+
+
+    // Kết thúc chế độ xóa
+    $(document).on('click', '#btnFinishDeleteTables', function () {
+
+        $('#floorTableTrash').stop(true, true).fadeOut(250, function () {
+
+            floorTableMode = 'normal';
+
+            $('#btnDeleteFloorTables')
+                .removeClass('btn-warning')
+                .addClass('btn-danger')
+                .html('<i class="fa fa-trash"></i> XÓA BÀN');
+
+            $('#btnEditFloorTables').prop('disabled', false);
+            $('#btnAddFloorTable').prop('disabled', false);
+
+            $('#tableList').removeClass('floor-table-delete-mode');
+        });
+    });
+
+
+    // Xác nhận và ẩn bàn bằng API hideTable có sẵn    
+    
+    function confirmHideFloorTable(table, tableId, tableName) {
+
+        // Hàm gọi API kiểm tra hoặc thực hiện ẩn bàn
+        function sendHideRequest(checkOnly, callback) {
+
+            var postData = {
+                id: tableId,
+                check_only: checkOnly ? 1 : 0
+            };
+
+            postData[csrfName] = csrfHash;
+
+            $.ajax({
+                type: 'POST',
+                url: "<?=admin_url('pos/hideTable');?>",
+                data: postData,
+                dataType: 'json',
+
+                success: function (response) {
+
+                    if (response && response.csrf_hash) {
+                        csrfHash = response.csrf_hash;
+                    }
+
+                    callback(response);
+                },
+
+                error: function () {
+                    showFloorTableNotice(
+                        'Lỗi kết nối khi xử lý bàn.',
+                        'error'
+                    );
+                }
+            });
+        }
+
+        // BƯỚC 1: Kiểm tra đơn tạm trước, chưa xóa bàn
+        sendHideRequest(true, function (response) {
+
+            // Có đơn tạm: không hỏi xác nhận
+            if (!response || !response.success) {
+
+                showFloorTableNotice(
+                    response && response.message
+                        ? response.message
+                        : 'Không thể xóa bàn.',
+                    'error'
+                );
+
+                return;
+            }
+
+            // BƯỚC 2: Không có đơn tạm thì mới hỏi xác nhận
+            bootbox.confirm(
+                '<div class="floor-delete-confirm">' +
+                    '<i class="fa fa-trash"></i>' +
+                    '<h4>XÁC NHẬN XÓA BÀN</h4>' +
+                    '<p>Bạn có chắc muốn xóa <strong>' +
+                        $('<div>').text(tableName).html() +
+                    '</strong> khỏi sơ đồ bàn không?</p>' +
+                '</div>',
+                function (confirmed) {
+
+                    if (!confirmed) return;
+
+                    // BƯỚC 3: Người dùng đồng ý mới thực hiện ẩn bàn
+                    sendHideRequest(false, function (result) {
+
+                        if (!result || !result.success) {
+
+                            showFloorTableNotice(
+                                result && result.message
+                                    ? result.message
+                                    : 'Không thể xóa bàn.',
+                                'error'
+                            );
+
+                            return;
+                        }
+
+                        $(table).fadeOut(250, function () {
+                            $(this).remove();
+                        });
+
+                        if (localStorage.getItem('table_id') == tableId) {
+                            localStorage.removeItem('table_id');
+                            localStorage.removeItem('table_name');
+
+                            $('#table_id').val('');
+                            $('#btn_ban').text('BÀN');
+                        }
+
+                        showFloorTableNotice(
+                            'Đã xóa bàn khỏi sơ đồ.',
+                            'success'
+                        );
+                    });
+                }
+            );
+        });
+    }
+
+
+    
     var floorCanvas = document.getElementById('tableList');
+
+    // BẮT ĐẦU KÉO GÓC BÀN
+    floorCanvas.addEventListener('pointerdown', function (e) {
+
+        // Chỉ cho phép thay đổi kích thước khi đang bật SỬA BÀN
+        if (!document.getElementById('tableList')
+                .classList.contains('floor-table-edit-mode')) {
+            return;
+        }
+
+        var handle = e.target.closest('.floor-table-resize-handle');
+
+        if (!handle || floorTableMode !== 'edit') return;
+
+        var table = handle.closest('.floor-table-btn');
+
+        if (!table) return;
+
+        e.preventDefault();
+        e.stopImmediatePropagation();
+
+        floorResize = {
+            table: table,
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            startWidth: table.offsetWidth,
+            startHeight: table.offsetHeight
+        };
+
+        handle.setPointerCapture(e.pointerId);
+
+    }, true);
+
+
+    // DI CHUYỂN GÓC KÉO
+    document.addEventListener('pointermove', function (e) {
+
+        if (!floorResize) return;
+        if (e.pointerId !== floorResize.pointerId) return;
+
+        var width = Math.max(
+            70,
+            Math.min(280,
+                floorResize.startWidth + e.clientX - floorResize.startX
+            )
+        );
+
+        var height = Math.max(
+            55,
+            Math.min(200,
+                floorResize.startHeight + e.clientY - floorResize.startY
+            )
+        );
+
+        floorResize.table.style.setProperty(
+            'width', width + 'px', 'important'
+        );
+
+        floorResize.table.style.setProperty(
+            'height', height + 'px', 'important'
+        );
+
+    });
+
+
+    // THẢ CHUỘT VÀ LƯU KÍCH THƯỚC
+    document.addEventListener('pointerup', function (e) {
+
+        if (!floorResize) return;
+        if (e.pointerId !== floorResize.pointerId) return;
+
+        var table = floorResize.table;
+
+        var postData = {
+            id: table.getAttribute('data-id'),
+            width: table.offsetWidth,
+            height: table.offsetHeight
+        };
+
+        postData[csrfName] = csrfHash;
+
+        floorResize = null;
+
+        $.ajax({
+            type: 'POST',
+            url: "<?=admin_url('pos/saveTableSize');?>",
+            data: postData,
+            dataType: 'json',
+
+            success: function (response) {
+
+                if (response && response.csrf_hash) {
+                    csrfHash = response.csrf_hash;
+                }
+
+                if (!response || !response.success) {
+                    showFloorTableNotice(
+                        response && response.message
+                            ? response.message
+                            : 'Không lưu được kích thước bàn.',
+                        'error'
+                    );
+
+                    loadTableList();
+                }
+            },
+
+            error: function () {
+                showFloorTableNotice(
+                    'Lỗi kết nối khi lưu kích thước bàn.',
+                    'error'
+                );
+
+                loadTableList();
+            }
+        });
+
+    });
 
     // Bắt đầu kéo
     floorCanvas.addEventListener('pointerdown', function (e) {
+
+        // Không kéo bàn khi đang sửa tên
+        if (floorTableMode === 'edit') return;
+
+        // Không bắt thao tác kéo góc thành kéo cả bàn
+        if (e.target.closest('.floor-table-resize-handle')) return;
 
         var table = e.target.closest('.floor-table-btn');
 
@@ -1840,10 +2335,16 @@ var lang = {
             pointerId: e.pointerId,
             startX: e.clientX,
             startY: e.clientY,
+             // Ghi nhớ vị trí ban đầu để trả bàn về nếu xóa thất bại
+            originalLeft: table.style.left,
+            originalTop: table.style.top,
             offsetX: e.clientX - tableRect.left,
             offsetY: e.clientY - tableRect.top,
             moved: false
         };
+
+        // Đưa bàn lên lớp trên cùng khi bắt đầu kéo
+        table.classList.add('is-dragging');
 
         table.setPointerCapture(e.pointerId);
 
@@ -1895,8 +2396,58 @@ var lang = {
 
         var drag = floorDrag;
         floorDrag = null;
+        // Gỡ trạng thái nổi sau khi thả bàn
+        drag.element.classList.remove('is-dragging');
 
-        if (!drag.moved) return;
+        if (!drag.moved) {
+            drag.element.classList.remove('is-dragging');
+            return;
+        }
+
+        // ĐANG Ở CHẾ ĐỘ XÓA
+        if (floorTableMode === 'delete') {
+
+            // Trả bàn về vị trí ban đầu trước khi kéo
+            drag.element.style.left = drag.originalLeft;
+            drag.element.style.top = drag.originalTop;
+
+            if (!drag.moved) {
+                drag.element.classList.remove('is-dragging');
+                return;
+            }
+
+            var trash = document.getElementById('floorTableTrash');
+            var trashRect = trash.getBoundingClientRect();
+
+            var droppedIntoTrash =
+                e.clientX >= trashRect.left &&
+                e.clientX <= trashRect.right &&
+                e.clientY >= trashRect.top &&
+                e.clientY <= trashRect.bottom;
+
+            if (droppedIntoTrash) {
+
+                var table = drag.element;
+
+                confirmHideFloorTable(
+                    table,
+                    table.getAttribute('data-id'),
+                    table.getAttribute('data-name')
+                );
+
+            } else {
+                showFloorTableNotice(
+                    'Hãy thả bàn vào đúng khu vực thùng rác.',
+                    'error'
+                );
+            }
+
+            setTimeout(function () {
+                floorTableWasDragged = false;
+            }, 300);
+
+            return;
+        }
 
         floorTableWasDragged = true;
 

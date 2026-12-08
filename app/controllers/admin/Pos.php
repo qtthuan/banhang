@@ -1791,7 +1791,7 @@ class Pos extends MY_Controller
         $this->sma->checkPermissions('index');
 
         $tables = $this->db
-            ->select('id, table_name, sort_order, is_active, position_x, position_y')
+            ->select('id, table_name, sort_order, is_active, position_x, position_y, width_px, height_px')
             ->order_by('sort_order', 'ASC')
             ->order_by('id', 'ASC')
             ->get('tables')
@@ -1806,7 +1806,9 @@ class Pos extends MY_Controller
                 'sort_order' => (int) $table->sort_order,
                 'is_active'  => (int) $table->is_active,
                 'position_x' => $table->position_x,
-                'position_y' => $table->position_y
+                'position_y' => $table->position_y,
+                'width_px'  => $table->width_px,
+                'height_px' => $table->height_px
             ];
         }
 
@@ -2003,23 +2005,14 @@ class Pos extends MY_Controller
                 ];
             } else {
                 
+                
                 // Lấy kho đang đăng nhập
                 $warehouse_id = (int) $this->session->userdata('warehouse_id');
 
                 $sdate = date('Y-m-d 00:00:00');
                 $edate = date('Y-m-d 23:59:59');
 
-                // Kiểm tra hóa đơn chưa thanh toán trong kho hiện tại
-                $busy_sale = $this->db
-                    ->where('table_id', $table_id)
-                    ->where('warehouse_id', $warehouse_id)
-                    ->where('order_type', 'TABLE')
-                    ->where('sale_status !=', 'returned')
-                    ->where('date >=', $sdate)
-                    ->where('date <=', $edate)
-                    ->count_all_results('sales');
-
-                // Kiểm tra đơn đang lưu tạm trong kho hiện tại
+                // Chỉ kiểm tra đơn tạm trong kho hiện tại
                 $busy_suspend = $this->db
                     ->where('table_id', $table_id)
                     ->where('warehouse_id', $warehouse_id)
@@ -2028,14 +2021,24 @@ class Pos extends MY_Controller
                     ->where('date <=', $edate)
                     ->count_all_results('suspended_bills');
 
+                if ($busy_suspend > 0) {
 
-                if ($busy_sale > 0 || $busy_suspend > 0) {
                     $response = [
                         'success' => false,
-                        'message' => 'Bàn đang có đơn hàng, không thể ẩn.'
+                        'message' => 'Bàn đang có đơn tạm, không thể xóa.'
                     ];
+
+                } elseif ((int) $this->input->post('check_only') === 1) {
+
+                    // Chỉ kiểm tra, chưa ẩn bàn
+                    $response = [
+                        'success' => true,
+                        'message' => 'Bàn có thể xóa.'
+                    ];
+
                 } else {
-                    // Chỉ ẩn bàn, không xóa dữ liệu
+
+                    // Được phép ẩn bàn, không xóa dữ liệu đơn hàng cũ
                     $updated = $this->db
                         ->where('id', $table_id)
                         ->update('tables', [
@@ -2054,6 +2057,8 @@ class Pos extends MY_Controller
                         ];
                     }
                 }
+
+
             }
         }
 
@@ -2187,7 +2192,62 @@ class Pos extends MY_Controller
             ->set_output(json_encode($response, JSON_UNESCAPED_UNICODE));
     }
 
+    /**
+     * LƯU KÍCH THƯỚC BÀN
+     */
+    public function saveTableSize()
+    {
+        $this->sma->checkPermissions('index');
 
+        $id = (int) $this->input->post('id');
+        $width = (int) $this->input->post('width');
+        $height = (int) $this->input->post('height');
+
+        $response = [];
+
+        if (
+            $id <= 0 ||
+            $width < 70 || $width > 280 ||
+            $height < 55 || $height > 200
+        ) {
+            $response = [
+                'success' => false,
+                'message' => 'Kích thước bàn không hợp lệ.'
+            ];
+        } else {
+            $table = $this->db
+                ->where('id', $id)
+                ->get('tables')
+                ->row();
+
+            if (!$table) {
+                $response = [
+                    'success' => false,
+                    'message' => 'Không tìm thấy bàn.'
+                ];
+            } else {
+                $updated = $this->db
+                    ->where('id', $id)
+                    ->update('tables', [
+                        'width_px' => $width,
+                        'height_px' => $height
+                    ]);
+
+                $response = [
+                    'success' => (bool) $updated,
+                    'message' => $updated
+                        ? 'Đã lưu kích thước bàn.'
+                        : 'Không thể lưu kích thước bàn.'
+                ];
+            }
+        }
+
+        $response['csrf_hash'] = $this->security->get_csrf_hash();
+
+        $this->output
+            ->set_content_type('application/json')
+            ->set_output(json_encode($response));
+    }
 
     public function view_bill()
     {
