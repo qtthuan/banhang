@@ -24,6 +24,82 @@
             .text-right { text-align: right !important; }
 
             .btn { border-radius: 0; margin-bottom: 5px; }
+
+
+            /* NÚT IN HÓA ĐƠN CỐ ĐỊNH BÊN TRÁI */
+            .receipt-fixed-print {
+                position: fixed !important;
+                left: calc(50% - 380px) !important;
+                top: 50% !important;
+                transform: translateY(-50%);
+                width: 130px !important;
+                z-index: 99999;
+                box-shadow: 0 3px 10px rgba(0,0,0,.2);
+            }
+
+            /* NÚT THANH TOÁN CỐ ĐỊNH BÊN PHẢI */
+            .receipt-fixed-payment {
+                position: fixed;
+                left: calc(50% + 260px);
+                top: 50%;
+                transform: translateY(-50%);
+                width: 145px;
+                z-index: 99999;
+            }
+
+            .receipt-payment-toggle {
+                width: 100%;
+                background: #d9534f;
+                color: #fff;
+                border: 0;
+                border-radius: 5px;
+                padding: 13px 8px;
+                font-weight: bold;
+                cursor: pointer;
+            }
+
+            .receipt-payment-menu {
+                display: none;
+                margin-top: 5px;
+                background: #fff;
+                padding: 7px;
+                border-radius: 5px;
+                box-shadow: 0 3px 12px rgba(0,0,0,.2);
+            }
+
+            .receipt-payment-menu button {
+                display: block;
+                width: 100%;
+                border: 0;
+                padding: 11px 5px;
+                margin-bottom: 5px;
+                color: #fff;
+                font-weight: bold;
+                border-radius: 3px;
+            }
+
+            .receipt-payment-menu .pay-cash {
+                background: #28633b;
+            }
+
+            .receipt-payment-menu .pay-bank {
+                background: #28633b;
+            }
+
+            @media (max-width: 767px) {
+                .receipt-fixed-print {
+                    left: 10px !important;
+                    width: 105px !important;
+                }
+
+                .receipt-fixed-payment {
+                    left: auto;
+                    right: 10px;
+                    width: 125px;
+                }
+            }
+
+
             .bootbox .modal-footer { border-top: 0; text-align: center; }
             h3 { margin: 5px 0; }
             .order_barcodes img { float: none !important; margin-top: 5px; }
@@ -827,8 +903,10 @@
                 ?>
                 <span class="pull-right col-xs-12">
                     <?php
-                    if ($pos->remote_printing == 1) {                      
-                        echo '<button onclick="window.print();" class="btn btn-block btn-primary btn-pos-view">'.lang("print").'</button>';
+                    if ($pos->remote_printing == 1) {
+
+                        echo '<button onclick="window.print();" class="btn btn-primary btn-pos-view receipt-fixed-print">'.lang("print").'</button>';
+
                         if ($inv->warehouse_id == 3) {
                             echo '<button type="button" id="printLabel" data-action="labels" name="printLabel" class="btn btn-block btn-success btn-pos-view" style="text-transform:uppercase;"><li class="fa fa-barcode" style="margin-right: 10px;"></li>'.lang("print_labels").'</button>';
                         }
@@ -836,7 +914,9 @@
                         
                     <?php
                     } else {
-                        echo '<button onclick="return printReceipt()" class="btn btn-block btn-primary btn-pos-view">'.lang("print").'</button>';
+
+                        echo '<button onclick="return printReceipt()" class="btn btn-primary btn-pos-view receipt-fixed-print">'.lang("print").'</button>';
+
                         echo '<button onclick="return openCashDrawer()" class="btn btn-block btn-default btn-pos-view">'.lang("open_cash_drawer").'</button>';
                     }
                     ?>
@@ -846,6 +926,34 @@
                     <a class="btn btn-block btn-warning btn-pos-view" href="<?= admin_url('pos'); ?>"><?= lang("back_to_pos"); ?></a>
                 
                 </span>
+
+                <!-- NÚT CHUYỂN HÌNH THỨC THANH TOÁN -->
+                <div class="receipt-fixed-payment">
+
+                    <button type="button"
+                            class="receipt-payment-toggle"
+                            id="receiptPaymentToggle">
+                        <?= $inv->payment_status == 'paid' ? 'ĐÃ THANH TOÁN' : 'CHƯA TT' ?>
+                    </button>
+
+                    <div class="receipt-payment-menu" id="receiptPaymentMenu">
+
+                        <button type="button"
+                                class="pay-cash"
+                                data-paid-by="cash">
+                            <i class="fa fa-money"></i> Tiền mặt
+                        </button>
+
+                        <button type="button"
+                                class="pay-bank"
+                                data-paid-by="cc">
+                            <i class="fa fa-credit-card"></i> Chuyển khoản
+                        </button>
+
+                    </div>
+
+                </div>
+
                 <?php
             }
             if ($pos->remote_printing == 1) {
@@ -918,6 +1026,73 @@
     ?>
     <script type="text/javascript">
         $(document).ready(function () {           
+
+        // MỞ / ĐÓNG MENU THANH TOÁN
+        $('#receiptPaymentToggle').on('click', function () {
+            $('#receiptPaymentMenu').toggle();
+        });
+
+        // CHỌN TIỀN MẶT / CHUYỂN KHOẢN
+        $('#receiptPaymentMenu button').on('click', function () {
+
+            var paidBy = $(this).data('paid-by');
+
+            var postData = {
+                sale_id: <?= (int)$inv->id ?>,
+                paid_by: paidBy
+            };
+
+            postData['<?= $this->security->get_csrf_token_name(); ?>'] =
+                '<?= $this->security->get_csrf_hash(); ?>';
+
+            $.ajax({
+                type: 'POST',
+                url: "<?=admin_url('pos/updateOrderPayment');?>",
+                data: postData,
+                dataType: 'json',
+
+                
+                success: function (data) {
+
+                    if (!data || !data.status) {
+                        alert(data && data.message
+                            ? data.message
+                            : 'Không cập nhật được thanh toán.');
+                        return;
+                    }
+
+                    // Cập nhật tên nút theo phương thức vừa chọn
+                    var text = paidBy === 'cash'
+                        ? 'TIỀN MẶT'
+                        : 'CHUYỂN KHOẢN';
+
+                    $('#receiptPaymentToggle')
+                        .text(text)
+                        .css('background', '#5cb85c');
+
+                    // Đóng menu
+                    $('#receiptPaymentMenu').hide();
+
+                    // Cập nhật CSRF nếu máy chủ trả về token mới
+                    if (data.csrf_hash) {
+                        $('input[name="<?= $this->security->get_csrf_token_name(); ?>"]')
+                            .val(data.csrf_hash);
+                    }
+
+                    // Quay về POS, không tải lại trang phiếu tính tiền
+                    setTimeout(function () {
+                        window.location.href = "<?= admin_url('pos'); ?>";
+                    }, 300);
+                },
+
+
+                error: function () {
+                    alert('Lỗi kết nối máy chủ.');
+                }
+            });
+        });
+
+
             $('body').on('click', '#printLabel', function(e) {            
                 e.preventDefault();                
                 $('#label-form-submit').trigger('click');
