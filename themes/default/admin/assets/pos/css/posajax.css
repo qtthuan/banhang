@@ -2423,3 +2423,190 @@ ul.ob.pos-suspended-grid > li.pos-suspended-item {
     cursor: nwse-resize;
     z-index: 10;
 }
+
+
+/* =========================================
+   SỔ NHẬP HÀNG - GIAO DIỆN PRO
+========================================= */
+
+#posPurchaseModal .modal-content {
+    border-radius: 14px;
+    border: 0;
+    overflow: visible;
+    box-shadow: 0 15px 45px rgba(20, 35, 55, .20);
+}
+
+#posPurchaseModal .modal-header {
+    padding: 19px 24px;
+    background: #f7f9fc;
+    border-bottom: 1px solid #e8edf3;
+}
+
+#posPurchaseModal .modal-title {
+    color: #26364a;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: .3px;
+}
+
+#posPurchaseModal .modal-body {
+    padding: 24px;
+}
+
+#posPurchaseModal .nav-tabs {
+    display: flex;
+    gap: 8px;
+    border-bottom: 1px solid #e5eaf0;
+}
+
+#posPurchaseModal .nav-tabs > li > a {
+    padding: 13px 19px;
+    border-radius: 8px 8px 0 0;
+    font-size: 13px;
+    font-weight: 800;
+    color: #64748b;
+    border: 1px solid transparent;
+}
+
+#posPurchaseModal .nav-tabs > li.active > a,
+#posPurchaseModal .nav-tabs > li.active > a:hover,
+#posPurchaseModal .nav-tabs > li.active > a:focus {
+    color: #287fbd;
+    background: #fff;
+    border: 1px solid #e5eaf0;
+    border-bottom-color: #fff;
+}
+
+#posPurchaseModal .form-group {
+    margin-bottom: 21px;
+}
+
+#posPurchaseModal .form-group label {
+    color: #34445a;
+    font-size: 13px;
+    font-weight: 750;
+    margin-bottom: 9px;
+}
+
+#posPurchaseModal .form-control {
+    height: 44px;
+    padding: 10px 13px;
+    border: 1px solid #d5dde7;
+    border-radius: 7px;
+    background: #fff;
+    color: #26364a;
+    font-size: 14px;
+    box-shadow: none;
+    transition: border-color .2s, box-shadow .2s;
+}
+
+#posPurchaseModal .form-control:focus {
+    border-color: #3688c8;
+    box-shadow: 0 0 0 3px rgba(54, 136, 200, .12);
+}
+
+/* Ô ngày nhập */
+#posPurchaseModal .purchase-date-wrap {
+    position: relative;
+}
+
+#posPurchaseModal #purchase_date_display {
+    padding-right: 42px;
+    cursor: pointer;
+    font-weight: 600;
+    letter-spacing: .3px;
+}
+
+#posPurchaseModal .purchase-date-icon {
+    position: absolute;
+    right: 14px;
+    top: 14px;
+    color: #3688c8;
+    pointer-events: none;
+    font-size: 16px;
+}
+
+/* Ô tiền */
+#posPurchaseModal #purchase_amount {
+    font-size: 17px;
+    font-weight: 700;
+}
+
+#posPurchaseModal .input-group-addon {
+    padding: 10px 15px;
+    background: #f1f5f9;
+    border-color: #d5dde7;
+    color: #34445a;
+    font-weight: 800;
+}
+
+/* File đính kèm */
+#posPurchaseModal input[type="file"].form-control {
+    height: auto;
+    min-height: 44px;
+    padding: 10px;
+    background: #f8fafc;
+    border-style: dashed;
+}
+
+#posPurchaseModal .help-block {
+    color: #8b98a9;
+    font-size: 11px;
+    margin-top: 7px;
+}
+
+/* Nút thao tác */
+#posPurchaseModal .btn {
+    min-height: 42px;
+    padding: 10px 19px;
+    border-radius: 7px;
+    font-weight: 750;
+    transition: all .2s ease;
+}
+
+#posPurchaseModal .btn-success {
+    background: #43a65b;
+    border-color: #43a65b;
+}
+
+#posPurchaseModal .btn-success:hover {
+    background: #328c49;
+    border-color: #328c49;
+    transform: translateY(-1px);
+}
+
+#posPurchaseModal .btn-default {
+    background: #fff;
+    border-color: #d5dde7;
+    color: #536273;
+}
+
+#posPurchaseModal .btn-default:hover {
+    background: #f1f5f9;
+}
+
+/* Lịch chọn ngày */
+#ui-datepicker-div {
+    z-index: 12000 !important;
+    border: 1px solid #dce4ed;
+    border-radius: 9px;
+    padding: 8px;
+    box-shadow: 0 8px 25px rgba(0,0,0,.16);
+}
+
+/* Responsive */
+@media (max-width: 767px) {
+    #posPurchaseModal .modal-body {
+        padding: 15px;
+    }
+
+    #posPurchaseModal .modal-dialog {
+        width: 96%;
+        margin: 10px auto;
+    }
+
+    #posPurchaseModal .nav-tabs > li > a {
+        padding: 10px 8px;
+        font-size: 11px;
+    }
+}
