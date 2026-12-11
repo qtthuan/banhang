@@ -156,7 +156,7 @@ var IS_CUSTOMER_SCREEN_CONTROLLER =
                     <?php if ($Owner) {?>
                         <li class="dropdown hidden-sm">
                             <a class="btn pos-tip" title="<?=lang('settings')?>" data-container="body" data-placement="bottom" href="<?=admin_url('pos/settings')?>">
-                                <i class="fa fa-cogs"></i>
+                                <i class="fa fa-cogs"></i> 
                             </a>
                         </li>
                     <?php }
