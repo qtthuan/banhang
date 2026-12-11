@@ -5074,6 +5074,11 @@ var lang = {
 ?>
 <script type="text/javascript" src="<?=$assets?>js/bootstrap.min.js"></script>
 <script type="text/javascript" src="<?=$assets?>js/jquery-ui.min.js"></script>
+<!-- Bổ sung jQuery UI Datepicker đầy đủ -->
+<link rel="stylesheet"
+      href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css">
+
+<script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
 <script type="text/javascript" src="<?=$assets?>js/perfect-scrollbar.min.js"></script>
 <script type="text/javascript" src="<?=$assets?>js/select2.min.js"></script>
 <script type="text/javascript" src="<?=$assets?>js/jquery.dataTables.min.js"></script>
@@ -5420,8 +5425,7 @@ if (isset($print) && !empty($print)) {
 
                         <form id="posPurchaseForm" enctype="multipart/form-data">
 
-                            <div class="row">
-
+                            <div class="row">                                
                                 
                                 <div class="col-sm-6">
                                     <div class="form-group">
@@ -5430,31 +5434,24 @@ if (isset($print) && !empty($print)) {
                                             Ngày nhập
                                         </label>
 
-                                        <div class="purchase-date-wrap">
-                                            <input
-                                                type="text"
-                                                class="form-control"
-                                                id="purchase_date_display"
-                                                placeholder="dd/mm/yyyy"
-                                                autocomplete="off"
-                                                required
-                                            >
-                                            <i class="fa fa-calendar purchase-date-icon"></i>
-                                        </div>
+                                        <input
+                                            type="text"
+                                            class="form-control"
+                                            id="purchase_date_display"
+                                            placeholder="dd/mm/yyyy"
+                                            autocomplete="off"
+                                            required
+                                        >
 
-                                        <!-- Ngày chuẩn gửi về máy chủ -->
                                         <input
                                             type="hidden"
                                             id="purchase_date"
                                             name="purchase_date"
                                         >
 
-                                        <p class="help-block">
-                                            Mặc định ngày hôm nay
-                                        </p>
+                                        <p class="help-block">Mặc định ngày hôm nay</p>
                                     </div>
                                 </div>
-
 
                                 <div class="col-sm-6">
                                     <div class="form-group">
@@ -7865,6 +7862,100 @@ $(document).on('mousedown', function (e) {
 });
 
 
+/* =========================================
+   JQUERY UI DATEPICKER - NGÀY NHẬP
+========================================= */
+
+function setPurchaseDateToday() {
+
+    var $date = $('#purchase_date_display');
+
+    if (!$date.length || typeof $.fn.datepicker !== 'function') {
+        console.error('jQuery UI Datepicker chưa được tải.');
+        return;
+    }
+
+    var today = new Date();
+
+    $date.datepicker('setDate', today);
+
+    $('#purchase_date').val(
+        $.datepicker.formatDate('yy-mm-dd', today)
+    );
+}
+
+function initPurchaseDatepicker() {
+
+    var $date = $('#purchase_date_display');
+
+    if (!$date.length) return;
+
+    if (typeof $.fn.datepicker !== 'function') {
+        console.error('Không tìm thấy jQuery UI Datepicker.');
+        return;
+    }
+
+    // Tránh khởi tạo nhiều lần
+    if ($date.hasClass('hasDatepicker')) {
+        return;
+    }
+
+    $date.datepicker({
+        dateFormat: 'dd/mm/yy',
+        altField: '#purchase_date',
+        altFormat: 'yy-mm-dd',
+        changeMonth: true,
+        changeYear: true,
+        showButtonPanel: true,
+        firstDay: 1,
+        showOtherMonths: true,
+        selectOtherMonths: true,
+        showAnim: 'fadeIn',
+        monthNames: [
+            'Tháng 1','Tháng 2','Tháng 3','Tháng 4',
+            'Tháng 5','Tháng 6','Tháng 7','Tháng 8',
+            'Tháng 9','Tháng 10','Tháng 11','Tháng 12'
+        ],
+        dayNamesMin: ['CN','T2','T3','T4','T5','T6','T7'],
+
+        onSelect: function () {
+            $('#purchase_date').val(
+                $.datepicker.formatDate(
+                    'yy-mm-dd',
+                    $(this).datepicker('getDate')
+                )
+            );
+        }
+    });
+
+    setPurchaseDateToday();
+}
+
+// Khởi tạo khi trang sẵn sàng
+$(document).ready(function () {
+    initPurchaseDatepicker();
+});
+
+// Mở modal thì kiểm tra ngày
+$(document).on('shown.bs.modal', '#posPurchaseModal', function () {
+
+    initPurchaseDatepicker();
+
+    if (!$('#purchase_date').val()) {
+        setPurchaseDateToday();
+    }
+});
+
+// Reset form thì trở về ngày hôm nay
+$(document).on('reset', '#posPurchaseForm', function () {
+
+    setTimeout(function () {
+        setPurchaseDateToday();
+    }, 100);
+
+});
+
+
 // Lưu nhập hàng
 $(document).on('submit', '#posPurchaseForm', function (e) {
 
@@ -7875,6 +7966,13 @@ $(document).on('submit', '#posPurchaseForm', function (e) {
 
     if (!warehouseId) {
         bootbox.alert('Bạn chưa chọn kho nhập hàng.');
+        return false;
+    }
+
+    if (!$('#purchase_date_display').val() ||
+        !$('#purchase_date').val()) {
+
+        bootbox.alert('Vui lòng chọn ngày nhập hợp lệ.');
         return false;
     }
 
@@ -7927,7 +8025,9 @@ $(document).on('submit', '#posPurchaseForm', function (e) {
             $('#purchase_item_suggestions').hide().empty();
             selectedPurchaseItemIndex = -1;
 
-            setPurchaseDateToday();
+            setTimeout(function () {
+                setPurchaseDateToday();
+            }, 100);
             
             $('#purchase_warehouse').val($('#poswarehouse').val());
 
@@ -7947,8 +8047,9 @@ $(document).on('submit', '#posPurchaseForm', function (e) {
 
         complete: function () {
 
-            $button.prop('disabled', false)
-                .html('<i class="fa fa-save"></i> NHẬP HÀNG');
+            $button
+                .prop('disabled', false)
+                .html('<i class="fa fa-save"></i> LƯU NHẬP HÀNG');
 
         }
 
