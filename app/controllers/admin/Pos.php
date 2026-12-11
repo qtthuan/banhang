@@ -3660,43 +3660,249 @@ class Pos extends MY_Controller
 
 
     /* =========================================================
+    CẬP NHẬT PHIẾU NHẬP HÀNG
+    ========================================================= */
+    public function updatePosPurchase()
+    {
+        $id    = (int)$this->input->post('id');
+        $field = $this->input->post('field', TRUE);
+        $value = trim($this->input->post('value'));
+
+        $row = $this->pos_model->getPosPurchaseByID($id);
+
+        if (!$row) {
+            return $this->posPurchaseJson(false, 'Không tìm thấy phiếu nhập.');
+        }
+
+        // Nhân viên chỉ được sửa phiếu thuộc kho của mình
+        if (
+            !$this->Owner &&
+            !$this->Admin &&
+            (int)$row->warehouse_id !== (int)$this->session->userdata('warehouse_id')
+        ) {
+            return $this->posPurchaseJson(false, 'Bạn không có quyền sửa phiếu này.');
+        }
+
+        $data = array();
+
+        if ($field == 'item_name') {
+
+            $value = trim(strip_tags($value));
+
+            if ($value === '') {
+                return $this->posPurchaseJson(false, 'Tên hàng không được để trống.');
+            }
+
+            $data['item_name'] = $value;
+
+        } elseif ($field == 'amount') {
+
+            $value = preg_replace('/[^0-9]/', '', $value);
+
+            if ($value === '' || (float)$value <= 0) {
+                return $this->posPurchaseJson(false, 'Số tiền không hợp lệ.');
+            }
+
+            $data['amount'] = (float)$value;
+
+        } elseif ($field == 'purchase_date') {
+
+            $date = DateTime::createFromFormat('Y-m-d', $value);
+
+            if (!$date || $date->format('Y-m-d') !== $value) {
+                return $this->posPurchaseJson(false, 'Ngày nhập không hợp lệ.');
+            }
+
+            $data['purchase_date'] = $value;
+
+        } else {
+            return $this->posPurchaseJson(false, 'Trường dữ liệu không hợp lệ.');
+        }
+
+        if (!$this->pos_model->updatePosPurchase($id, $data)) {
+            return $this->posPurchaseJson(false, 'Cập nhật không thành công.');
+        }
+
+        return $this->posPurchaseJson(true, 'Đã cập nhật phiếu nhập.');
+    }
+
+
+    /* =========================================================
+    XÓA MỘT PHIẾU NHẬP
+    ========================================================= */
+    public function deletePosPurchase()
+    {
+        $id = (int)$this->input->post('id');
+
+        $row = $this->pos_model->getPosPurchaseByID($id);
+
+        if (!$row) {
+            return $this->posPurchaseJson(false, 'Không tìm thấy phiếu nhập.');
+        }
+
+        if (
+            !$this->Owner &&
+            !$this->Admin &&
+            (int)$row->warehouse_id !== (int)$this->session->userdata('warehouse_id')
+        ) {
+            return $this->posPurchaseJson(false, 'Bạn không có quyền xóa phiếu này.');
+        }
+
+        if (!$this->pos_model->deletePosPurchase($id)) {
+            return $this->posPurchaseJson(false, 'Không xóa được phiếu nhập.');
+        }
+
+        if (!empty($row->attachment)) {
+            $path = FCPATH . 'assets/uploads/pos_purchases/' . basename($row->attachment);
+
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
+
+        return $this->posPurchaseJson(true, 'Đã xóa phiếu nhập.');
+    }
+
+
+    /* =========================================================
+    XÓA NHIỀU PHIẾU NHẬP
+    ========================================================= */
+    public function deletePosPurchases()
+    {
+        $ids = $this->input->post('ids');
+
+        if (!is_array($ids) || empty($ids)) {
+            return $this->posPurchaseJson(false, 'Bạn chưa chọn phiếu cần xóa.');
+        }
+
+        $deleted = 0;
+
+        foreach ($ids as $id) {
+
+            $id = (int)$id;
+
+            $row = $this->pos_model->getPosPurchaseByID($id);
+
+            if (!$row) {
+                continue;
+            }
+
+            if (
+                !$this->Owner &&
+                !$this->Admin &&
+                (int)$row->warehouse_id !== (int)$this->session->userdata('warehouse_id')
+            ) {
+                continue;
+            }
+
+            if ($this->pos_model->deletePosPurchase($id)) {
+
+                $deleted++;
+
+                if (!empty($row->attachment)) {
+                    $path = FCPATH . 'assets/uploads/pos_purchases/' . basename($row->attachment);
+
+                    if (is_file($path)) {
+                        unlink($path);
+                    }
+                }
+            }
+        }
+
+        if (!$deleted) {
+            return $this->posPurchaseJson(false, 'Không có phiếu nào được xóa.');
+        }
+
+        return $this->posPurchaseJson(true, 'Đã xóa ' . $deleted . ' phiếu nhập.');
+    }
+
+
+    /* =========================================================
     XUẤT SỔ NHẬP HÀNG THEO QUÝ
     ========================================================= */
 
     public function exportPosPurchaseExcel()
     {
+        
         $warehouse_id = (int) $this->input->get('warehouse_id');
-        $quarter = (int) $this->input->get('quarter');
+        $quarters_raw = trim($this->input->get('quarters'));
         $year = (int) $this->input->get('year');
 
-        if ($quarter < 1 || $quarter > 4 || $year < 2000 || $year > 2100) {
-            show_error('Kỳ xuất Excel không hợp lệ.');
+        if ($warehouse_id <= 0 || $year < 2000 || $year > 2100) {
+            show_error('Thông tin kho hoặc năm không hợp lệ.');
             return;
         }
 
+        // Xác định các quý được chọn
+        if ($quarters_raw === 'all') {
+
+            $selected_quarters = array(1, 2, 3, 4);
+            $period_label = 'Cả năm';
+
+        } else {
+
+            $selected_quarters = array_unique(
+                array_map('intval', explode(',', $quarters_raw))
+            );
+
+            $selected_quarters = array_values($selected_quarters);
+
+            foreach ($selected_quarters as $q) {
+                if ($q < 1 || $q > 4) {
+                    show_error('Kỳ báo cáo không hợp lệ.');
+                    return;
+                }
+            }
+
+            sort($selected_quarters);
+
+            if (empty($selected_quarters)) {
+                show_error('Bạn chưa chọn quý báo cáo.');
+                return;
+            }
+
+            $labels = array();
+
+            foreach ($selected_quarters as $q) {
+                $labels[] = 'Quý ' . $q;
+            }
+
+            $period_label = implode(', ', $labels);
+        }
+
+        // Xác định các tháng cần lấy
+        $selected_months = array();
+
+        foreach ($selected_quarters as $q) {
+            $first_month = (($q - 1) * 3) + 1;
+
+            for ($m = $first_month; $m <= $first_month + 2; $m++) {
+                $selected_months[] = $m;
+            }
+        }
+
+        $selected_months = array_unique($selected_months);
+
+        $start_month = min($selected_months);
+        $end_month = max($selected_months);
+
+        $date_from = sprintf('%04d-%02d-01', $year, $start_month);
+
+        $date_to = date(
+            'Y-m-t',
+            strtotime(sprintf('%04d-%02d-01', $year, $end_month))
+        );
+
+        // Nạp thư viện Excel hiện có của hệ thống
         $this->load->library('excel');
 
         $spreadsheet = $this->excel;
 
-        if (!file_exists($excel_path)) {
-            show_error('Chưa tìm thấy thư viện PHPExcel. Cần kiểm tra đường dẫn thư viện.');
+        if (!$spreadsheet || !is_object($spreadsheet)) {
+            show_error('Không khởi tạo được đối tượng Excel.');
             return;
         }
 
-        require_once $excel_path;
-
-        if (!class_exists('PHPExcel')) {
-            show_error('Không khởi tạo được PHPExcel.');
-            return;
-        }
-
-        $start_month = (($quarter - 1) * 3) + 1;
-        $end_month = $start_month + 2;
-
-        $date_from = sprintf('%04d-%02d-01', $year, $start_month);
-        $date_to = date('Y-m-t', strtotime(
-            sprintf('%04d-%02d-01', $year, $end_month)
-        ));
 
         // Lấy kho từ sma_warehouses
         $this->db->select('id, name');
@@ -3745,7 +3951,7 @@ class Pos extends MY_Controller
             $sheet->mergeCells('A3:D3');
             $sheet->setCellValue(
                 'A3',
-                'Kỳ kê khai: Quý ' . $quarter . ' năm ' . $year
+                'Kỳ kê khai: ' . $period_label . ' năm ' . $year
             );
 
             $sheet->setCellValue('A5', 'Chứng từ');
@@ -3788,6 +3994,11 @@ class Pos extends MY_Controller
             foreach ($period as $day) {
 
                 $date = $day->format('Y-m-d');
+
+                // Chỉ lấy các tháng thuộc quý đã chọn
+                if (!in_array((int)$day->format('n'), $selected_months, true)) {
+                    continue;
+                }
 
                 // Chỉ ghi ngày có phát sinh nhập hàng
                 if (!isset($daily_map[$date])) {
@@ -3852,7 +4063,11 @@ class Pos extends MY_Controller
 
         $spreadsheet->setActiveSheetIndex(0);
 
-        $filename = 'So_nhap_hang_Quy_' . $quarter . '_' . $year . '.xlsx';
+        $period_filename = ($quarters_raw === 'all')
+            ? 'Ca_nam'
+            : 'Quy_' . implode('-', $selected_quarters);
+
+        $filename = 'So_nhap_hang_' . $period_filename . '_' . $year . '.xlsx';
 
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         header('Content-Disposition: attachment;filename="' . $filename . '"');

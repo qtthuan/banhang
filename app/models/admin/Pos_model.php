@@ -1656,6 +1656,31 @@ class Pos_model extends CI_Model
     }
 
 
+    // Lấy một phiếu nhập theo ID
+    public function getPosPurchaseByID($id)
+    {
+        return $this->db
+            ->get_where('pos_purchases', array('id' => (int)$id))
+            ->row();
+    }
+
+    // Cập nhật phiếu nhập
+    public function updatePosPurchase($id, $data)
+    {
+        return $this->db
+            ->where('id', (int)$id)
+            ->update('pos_purchases', $data);
+    }
+
+    // Xóa phiếu nhập
+    public function deletePosPurchase($id)
+    {
+        return $this->db
+            ->where('id', (int)$id)
+            ->delete('pos_purchases');
+    }
+
+
     // Danh sách nhập hàng
     public function getPosPurchases($filters = array())
     {

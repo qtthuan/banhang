@@ -33,6 +33,7 @@
                 top: 50% !important;
                 transform: translateY(-50%);
                 width: 130px !important;
+                height: 50px !important;
                 z-index: 99999;
                 box-shadow: 0 3px 10px rgba(0,0,0,.2);
             }
@@ -53,7 +54,7 @@
                 color: #fff;
                 border: 0;
                 border-radius: 5px;
-                padding: 13px 8px;
+                padding: 16px 8px;
                 font-weight: bold;
                 cursor: pointer;
             }
@@ -71,7 +72,7 @@
                 display: block;
                 width: 100%;
                 border: 0;
-                padding: 11px 5px;
+                padding: 15px 5px;
                 margin-bottom: 5px;
                 color: #fff;
                 font-weight: bold;

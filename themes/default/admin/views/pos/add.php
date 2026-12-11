@@ -5405,6 +5405,8 @@ if (isset($print) && !empty($print)) {
 
             <div class="modal-body">
 
+                <div id="posPurchaseToast"></div>
+
                 <ul class="nav nav-tabs" role="tablist">
                     <li class="active">
                         <a href="#posPurchaseEntryTab" data-toggle="tab">
@@ -5418,7 +5420,7 @@ if (isset($print) && !empty($print)) {
                     </li>
                 </ul>
 
-                <div class="tab-content" style="padding-top:20px;">
+                <div class="tab-content" style="padding-top:7px;">
 
                     <!-- TAB NHẬP HÀNG -->
                     <div class="tab-pane fade in active" id="posPurchaseEntryTab">
@@ -5453,44 +5455,44 @@ if (isset($print) && !empty($print)) {
                                     </div>
                                 </div>
 
+                                
                                 <div class="col-sm-6">
                                     <div class="form-group">
-                                        <label>Kho</label>
-                                        
-                                        <select
-                                            class="form-control"
+                                        <label>
+                                            <i class="fa fa-warehouse text-primary"></i>
+                                            Kho hiện tại
+                                        </label>
+
+                                        <?php
+                                            $current_warehouse_id = (int)$this->session->userdata('warehouse_id');
+                                            $current_warehouse = $current_warehouse_id
+                                                ? $this->site->getWarehouseByID($current_warehouse_id)
+                                                : null;
+
+                                            $current_warehouse_name = $current_warehouse
+                                                ? $current_warehouse->name
+                                                : 'Đang lấy kho từ POS';
+                                        ?>
+
+                                        <input
+                                            type="hidden"
                                             id="purchase_warehouse"
                                             name="warehouse_id"
+                                            value="<?=$current_warehouse_id;?>"
                                         >
-                                            <?php
-                                            $current_warehouse_id = (int) $this->session->userdata('warehouse_id');
 
-                                            if ($Owner || $Admin || !$current_warehouse_id) {
-                                                foreach ($warehouses as $warehouse) {
-                                                    $selected = (
-                                                        (int) $warehouse->id ===
-                                                        (int) $current_warehouse_id
-                                                    ) ? 'selected' : '';
-
-                                                    echo '<option value="' . (int) $warehouse->id . '" '
-                                                        . $selected . '>'
-                                                        . htmlspecialchars($warehouse->name, ENT_QUOTES, 'UTF-8')
-                                                        . '</option>';
-                                                }
-                                            } else {
-                                                $current_warehouse = $this->site->getWarehouseByID($current_warehouse_id);
-
-                                                if ($current_warehouse) {
-                                                    echo '<option value="' . (int) $current_warehouse->id . '" selected>'
-                                                        . htmlspecialchars($current_warehouse->name, ENT_QUOTES, 'UTF-8')
-                                                        . '</option>';
-                                                }
-                                            }
-                                            ?>
-                                        </select>
-
+                                        <div class="purchase-current-warehouse">
+                                            <i class="fa fa-map-marker"></i>
+                                            <span id="purchase_current_warehouse_name">
+                                                <?=htmlspecialchars($current_warehouse_name, ENT_QUOTES, 'UTF-8');?>
+                                            </span>
+                                            <span class="purchase-warehouse-status">
+                                                ĐANG SỬ DỤNG
+                                            </span>
+                                        </div>
                                     </div>
                                 </div>
+
 
                                 <div class="col-sm-12">
                                     <div class="form-group">
@@ -5505,6 +5507,7 @@ if (isset($print) && !empty($print)) {
                                                 placeholder="Nhập tên hàng..."
                                                 autocomplete="off"
                                                 required
+                                                style="text-transform: uppercase;"
                                             >
 
                                             <div
@@ -5600,94 +5603,137 @@ if (isset($print) && !empty($print)) {
                     <!-- TAB DANH SÁCH -->
                     <div class="tab-pane fade" id="posPurchaseListTab">
 
-                        <div class="row" style="margin-bottom:15px;">
+                        
+                        <div class="purchase-toolbar">
 
-                            <div class="col-sm-3">
+                            <div class="purchase-date-filter">
                                 <label>Từ ngày</label>
-                                <input type="date" id="purchase_filter_from" class="form-control">
+                                <div class="purchase-input-icon">
+                                    <i class="fa fa-calendar"></i>
+                                    <input type="text" id="purchase_filter_from_display"
+                                        class="form-control" placeholder="dd/mm/yyyy"
+                                        autocomplete="off">
+                                    <input type="hidden" id="purchase_filter_from">
+                                </div>
                             </div>
 
-                            <div class="col-sm-3">
+                            <div class="purchase-date-filter">
                                 <label>Đến ngày</label>
-                                <input type="date" id="purchase_filter_to" class="form-control">
+                                <div class="purchase-input-icon">
+                                    <i class="fa fa-calendar"></i>
+                                    <input type="text" id="purchase_filter_to_display"
+                                        class="form-control" placeholder="dd/mm/yyyy"
+                                        autocomplete="off">
+                                    <input type="hidden" id="purchase_filter_to">
+                                </div>
                             </div>
 
-                            <div class="col-sm-3">
-                                <label>&nbsp;</label>
-                                <button type="button" id="btn_filter_pos_purchase" class="btn btn-primary btn-block">
-                                    <i class="fa fa-search"></i> TÌM KIẾM
+                            <button type="button" id="btn_filter_pos_purchase"
+                                    class="btn btn-primary purchase-search-date">
+                                <i class="fa fa-search"></i> TÌM KIẾM
+                            </button>
+
+                            <div class="purchase-quick-search">
+                                <i class="fa fa-search"></i>
+                                <input type="text" id="purchase_quick_search"
+                                    class="form-control"
+                                    placeholder="Tìm nhanh tên hàng, số tiền, ngày...">
+                                <button type="button" id="purchase_clear_search">
+                                    <i class="fa fa-times"></i>
                                 </button>
                             </div>
 
-                        </div>
+                            <div class="dropdown purchase-export">
+                                <button type="button" class="btn btn-success dropdown-toggle"
+                                        data-toggle="dropdown">
+                                    <i class="fa fa-file-excel-o"></i> XUẤT EXCEL
+                                    <span class="caret"></span>
+                                </button>
+                                
+                                <div class="dropdown-menu dropdown-menu-right purchase-export-box"
+                                    id="purchaseExportBox">
 
-                        <div class="row" style="margin-bottom:12px;">
-                            <div class="col-sm-12 text-right">
-                                <div class="dropdown" style="display:inline-block;">
-                                    <button
-                                        type="button"
-                                        class="btn btn-success dropdown-toggle"
-                                        data-toggle="dropdown"
-                                    >
-                                        <i class="fa fa-file-excel-o"></i> XUẤT EXCEL
-                                        <span class="caret"></span>
+                                    <!-- KHO HIỆN TẠI -->
+                                    <div class="form-group">
+                                        <label>
+                                            <i class="fa fa-warehouse"></i> Kho hiện tại
+                                        </label>
+
+                                        <input type="hidden" id="purchase_export_warehouse">
+
+                                        <div class="purchase-export-warehouse">
+                                            <i class="fa fa-map-marker"></i>
+                                            <span id="purchase_export_warehouse_name">Đang lấy kho...</span>
+                                            <span class="purchase-export-status">ĐANG DÙNG</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- KỲ BÁO CÁO -->                                    
+                                    <div class="form-group">
+                                        <label>
+                                            <i class="fa fa-calendar-check-o"></i> Kỳ báo cáo
+                                        </label>
+
+                                        <div class="purchase-quarter-grid">
+                                            <label class="purchase-quarter-option">
+                                                <input type="checkbox" class="purchase-quarter-check" value="1">
+                                                <span>Quý 1</span>
+                                            </label>
+
+                                            <label class="purchase-quarter-option">
+                                                <input type="checkbox" class="purchase-quarter-check" value="2">
+                                                <span>Quý 2</span>
+                                            </label>
+
+                                            <label class="purchase-quarter-option">
+                                                <input type="checkbox" class="purchase-quarter-check" value="3">
+                                                <span>Quý 3</span>
+                                            </label>
+
+                                            <label class="purchase-quarter-option">
+                                                <input type="checkbox" class="purchase-quarter-check" value="4">
+                                                <span>Quý 4</span>
+                                            </label>
+                                        </div>
+
+                                        <label class="purchase-all-year-option">
+                                            <input type="checkbox" id="purchase_export_all_year">
+                                            <span><i class="fa fa-calendar"></i> Cả năm</span>
+                                        </label>
+
+                                        <small class="purchase-quarter-hint">
+                                            Có thể chọn một hoặc nhiều quý.
+                                        </small>
+                                    </div>
+
+
+                                    <!-- NĂM -->
+                                    <div class="form-group">
+                                        <label>
+                                            <i class="fa fa-calendar"></i> Năm báo cáo
+                                        </label>
+
+                                        <div class="purchase-export-year-wrap">
+                                            <i class="fa fa-calendar"></i>
+                                            <input type="text"
+                                                id="purchase_export_year"
+                                                class="form-control"
+                                                autocomplete="off"
+                                                readonly>
+                                        </div>
+                                    </div>
+
+                                    <button type="button"
+                                            id="btn_export_pos_purchase"
+                                            class="btn btn-primary btn-block purchase-export-submit">
+                                        <i class="fa fa-file-excel-o"></i>
+                                        XUẤT EXCEL
                                     </button>
 
-                                    <div
-                                        class="dropdown-menu dropdown-menu-right"
-                                        style="padding:15px;width:280px;left:auto;right:0;"
-                                        id="purchaseExportBox"
-                                    >
-                                        <div class="form-group">
-                                            <label>Kho hàng</label>
-                                            
-                                            <select id="purchase_export_warehouse" class="form-control">
-                                                <option value="0">Tất cả kho hàng</option>
-
-                                                <?php
-                                                if ($Owner || $Admin || !$current_warehouse_id) {
-                                                    foreach ($warehouses as $warehouse) {
-                                                        echo '<option value="' . (int) $warehouse->id . '">'
-                                                            . htmlspecialchars($warehouse->name, ENT_QUOTES, 'UTF-8')
-                                                            . '</option>';
-                                                    }
-                                                } else {
-                                                    if ($current_warehouse) {
-                                                        echo '<option value="' . (int) $current_warehouse->id . '">'
-                                                            . htmlspecialchars($current_warehouse->name, ENT_QUOTES, 'UTF-8')
-                                                            . '</option>';
-                                                    }
-                                                }
-                                                ?>
-                                            </select>
-
-                                        </div>
-
-                                        <div class="form-group">
-                                            <label>Kỳ báo cáo</label>
-                                            <select id="purchase_export_quarter" class="form-control">
-                                                <option value="1">Quý 1 (1-3)</option>
-                                                <option value="2">Quý 2 (4-6)</option>
-                                                <option value="3">Quý 3 (7-9)</option>
-                                                <option value="4">Quý 4 (10-12)</option>
-                                            </select>
-                                        </div>
-
-                                        <div class="form-group">
-                                            <label>Năm</label>
-                                            <select id="purchase_export_year" class="form-control"></select>
-                                        </div>
-
-                                        <button
-                                            type="button"
-                                            id="btn_export_pos_purchase"
-                                            class="btn btn-primary btn-block"
-                                        >
-                                            <i class="fa fa-download"></i> XUẤT EXCEL
-                                        </button>
-                                    </div>
                                 </div>
+
                             </div>
+
                         </div>
 
                         <div id="posPurchaseListContainer">
@@ -7484,23 +7530,50 @@ $('#orderListModal').on(
 
 // Lấy kho từ select kho đang có trên POS
 
+
 function loadPosPurchaseWarehouses() {
 
-    // Không lấy option từ #poswarehouse nữa.
-    // Kho đã được PHP render trực tiếp trong modal.
+    var $posWarehouse = $('#poswarehouse');
+    var warehouseId = $posWarehouse.length
+        ? $posWarehouse.val()
+        : '';
 
-    var currentWarehouse = $('#poswarehouse').val();
+    var warehouseName = $posWarehouse.length
+        ? $.trim($posWarehouse.find('option:selected').text())
+        : '';
 
-    if (
-        currentWarehouse &&
-        $('#purchase_warehouse option[value="' + currentWarehouse + '"]').length
-    ) {
-        $('#purchase_warehouse').val(currentWarehouse);
+    // Nếu POS không có dropdown thì giữ kho trong session
+    if (!warehouseId) {
+        warehouseId = $('#purchase_warehouse').val();
     }
 
-    // Đồng bộ select2 nếu đã khởi tạo
-    $('#purchase_warehouse').trigger('change');
+    if (warehouseId) {
+        $('#purchase_warehouse').val(warehouseId);
+        $('#purchase_export_warehouse').val(warehouseId);
+    }
+
+    if (warehouseName && warehouseName !== '') {
+        $('#purchase_current_warehouse_name').text(warehouseName);
+        $('#purchase_export_warehouse_name').text(warehouseName);
+    }
+
+    return warehouseId;
+
+    return warehouseId;
 }
+
+
+// Khi đổi kho bên POS thì cập nhật kho nhập hàng
+$(document).on('change', '#poswarehouse', function () {
+
+    loadPosPurchaseWarehouses();
+
+    // Nếu đang mở danh sách thì tải lại theo kho mới
+    if ($('#posPurchaseListTab').hasClass('active')) {
+        loadPosPurchaseList();
+    }
+});
+
 
 
 
@@ -7613,6 +7686,13 @@ $(document).on('shown.bs.modal', '#posPurchaseModal', function () {
     if (!$('#purchase_date').val()) {
         setPurchaseDateToday();
     }
+
+    loadPosPurchaseWarehouses();
+
+    setTimeout(function () {
+        $('#purchase_item_name').trigger('focus');
+    }, 250);
+
 });
 
 // Reset form nhập hàng
@@ -7629,6 +7709,12 @@ $(document).on('click', '#btn_reset_pos_purchase', function () {
         $('#purchase_warehouse').trigger('change');
 
     }, 0);
+
+    setTimeout(function () {
+        setPurchaseDateToday();
+        loadPosPurchaseWarehouses();
+        $('#purchase_item_name').trigger('focus');
+    }, 150);
 
 });
 
@@ -7956,6 +8042,30 @@ $(document).on('reset', '#posPurchaseForm', function () {
 });
 
 
+function showPosPurchaseToast(message, type) {
+
+    var $toast = $('#posPurchaseToast');
+
+    if (!$toast.length) return;
+
+    $toast
+        .stop(true, true)
+        .removeClass('success error')
+        .addClass(type || 'success')
+        .text(message)
+        .fadeIn(200)
+        .delay(2200)
+        .fadeOut(450, function () {
+
+            // Sau khi thông báo biến mất, focus lại tên hàng
+            if ($('#posPurchaseEntryTab').hasClass('active')) {
+                $('#purchase_item_name').trigger('focus');
+            }
+
+        });
+}
+
+
 // Lưu nhập hàng
 $(document).on('submit', '#posPurchaseForm', function (e) {
 
@@ -7975,6 +8085,13 @@ $(document).on('submit', '#posPurchaseForm', function (e) {
         bootbox.alert('Vui lòng chọn ngày nhập hợp lệ.');
         return false;
     }
+
+    // Chuyển tên hàng thành chữ IN HOA trước khi gửi server
+    var $itemName = $('#purchase_item_name');
+
+    $itemName.val(
+        $.trim($itemName.val()).toLocaleUpperCase('vi-VN')
+    );
 
     var form = this;
     var formData = new FormData(form);
@@ -8018,7 +8135,10 @@ $(document).on('submit', '#posPurchaseForm', function (e) {
             // Lưu tên hàng vào lịch sử sau khi server xác nhận thành công
             savePurchaseItemHistory();
 
-            bootbox.alert(data.message);
+            showPosPurchaseToast(
+                data.message || 'Đã lưu nhập hàng thành công.',
+                'success'
+            );
 
             form.reset();
 
@@ -8030,8 +8150,6 @@ $(document).on('submit', '#posPurchaseForm', function (e) {
             }, 100);
             
             $('#purchase_warehouse').val($('#poswarehouse').val());
-
-            $('#purchase_item_name').focus();
 
             loadPosPurchaseList();
 
@@ -8058,7 +8176,62 @@ $(document).on('submit', '#posPurchaseForm', function (e) {
 });
 
 
-// Tải danh sách
+
+/* =========================================================
+   SỔ NHẬP HÀNG - DANH SÁCH
+========================================================= */
+
+var posPurchaseRows = [];
+var posPurchasePage = 1;
+var posPurchasePageSize = 25;
+var posPurchaseSelected = {};
+
+function purchaseEscape(value) {
+    return $('<div>').text(value == null ? '' : value).html();
+}
+
+function purchaseDateDisplay(date) {
+    if (!date) return '';
+    var p = date.split('-');
+    return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : date;
+}
+
+function purchaseDateISO(date) {
+    var p = date.split('/');
+    if (p.length !== 3) return '';
+    return p[2] + '-' + p[1] + '-' + p[0];
+}
+
+function purchaseMoney(value) {
+    return (parseFloat(value) || 0).toLocaleString('vi-VN');
+}
+
+function initPurchaseFilterDatepicker() {
+
+    if (typeof $.fn.datepicker !== 'function') return;
+
+    $('#purchase_filter_from_display, #purchase_filter_to_display')
+        .each(function () {
+
+            if ($(this).hasClass('hasDatepicker')) return;
+
+            var hiddenId = this.id === 'purchase_filter_from_display'
+                ? '#purchase_filter_from'
+                : '#purchase_filter_to';
+
+            $(this).datepicker({
+                dateFormat: 'dd/mm/yy',
+                altField: hiddenId,
+                altFormat: 'yy-mm-dd',
+                changeMonth: true,
+                changeYear: true,
+                firstDay: 1
+            });
+        });
+}
+
+
+// Tải danh sách từ server theo khoảng ngày
 function loadPosPurchaseList() {
 
     $('#posPurchaseListContainer').html(
@@ -8066,18 +8239,15 @@ function loadPosPurchaseList() {
     );
 
     $.ajax({
-
         type: 'GET',
-
         url: "<?=admin_url('pos/getPosPurchaseList');?>",
-
         data: {
-            warehouse_id: $('#poswarehouse').val(),
+            warehouse_id: loadPosPurchaseWarehouses(),
             date_from: $('#purchase_filter_from').val(),
-            date_to: $('#purchase_filter_to').val(),
+            date_to: $('#purchase_filter_to').val()
         },
-
         dataType: 'json',
+        cache: false,
 
         success: function (data) {
 
@@ -8088,118 +8258,694 @@ function loadPosPurchaseList() {
                 return;
             }
 
-            var rows = data.rows || [];
+            posPurchaseRows = data.rows || [];
+            posPurchasePage = 1;
+            posPurchaseSelected = {};
 
-            if (!rows.length) {
-                $('#posPurchaseListContainer').html(
-                    '<div class="text-center text-muted">Không có dữ liệu nhập hàng.</div>'
-                );
-                return;
-            }
-
-            var html = '';
-
-            html += '<div class="table-responsive">';
-            html += '<table class="table table-bordered table-striped">';
-            html += '<thead><tr>';
-            html += '<th>Ngày</th>';
-            html += '<th>Kho</th>';
-            html += '<th>Tên hàng / Nội dung</th>';
-            html += '<th class="text-right">Số tiền</th>';
-            html += '<th>Đính kèm</th>';
-            html += '</tr></thead><tbody>';
-
-            var total = 0;
-
-            $.each(rows, function (i, row) {
-
-                var amount = parseFloat(row.amount) || 0;
-                total += amount;
-
-                var itemName = $('<div>').text(row.item_name || '').html();
-                var warehouse = $('<div>').text(row.warehouse_name || '').html();
-
-                var attachment = '-';
-
-                if (row.attachment) {
-
-                    attachment =
-                        '<a target="_blank" href="<?=base_url('assets/uploads/pos_purchases/');?>' +
-                        encodeURIComponent(row.attachment) +
-                        '"><i class="fa fa-paperclip"></i> Xem file</a>';
-
-                }
-
-                html += '<tr>';
-                html += '<td>' + row.purchase_date + '</td>';
-                html += '<td>' + warehouse + '</td>';
-                html += '<td>' + itemName + '</td>';
-                html += '<td class="text-right">' +
-                    amount.toLocaleString('vi-VN') + ' đ</td>';
-                html += '<td>' + attachment + '</td>';
-                html += '</tr>';
-
-            });
-
-            html += '</tbody>';
-
-            html += '<tfoot><tr>';
-            html += '<th colspan="3" class="text-right">TỔNG CỘNG</th>';
-            html += '<th class="text-right">' +
-                total.toLocaleString('vi-VN') + ' đ</th>';
-            html += '<th></th>';
-            html += '</tr></tfoot>';
-
-            html += '</table></div>';
-
-            $('#posPurchaseListContainer').html(html);
-
+            renderPosPurchaseTable();
         },
 
         error: function (xhr) {
-
             console.log('getPosPurchaseList:', xhr.responseText);
-
             $('#posPurchaseListContainer').html(
                 '<div class="text-danger text-center">Lỗi tải danh sách.</div>'
             );
-
         }
+    });
+}
 
+
+// Lọc nhanh ngay khi gõ
+function getFilteredPurchaseRows() {
+
+    var keyword = ($('#purchase_quick_search').val() || '')
+        .toLowerCase().trim();
+
+    if (!keyword) return posPurchaseRows;
+
+    return $.grep(posPurchaseRows, function (row) {
+
+        var content = [
+            row.id,
+            row.purchase_date,
+            purchaseDateDisplay(row.purchase_date),
+            row.item_name,
+            row.amount,
+            purchaseMoney(row.amount),
+            row.warehouse_name,
+            row.created_by_name,
+            row.attachment
+        ].join(' ').toLowerCase();
+
+        return content.indexOf(keyword) !== -1;
+    });
+}
+
+
+// Vẽ bảng và phân trang
+function renderPosPurchaseTable() {
+
+    var rows = getFilteredPurchaseRows();
+    var totalRows = rows.length;
+    var pageSize = posPurchasePageSize;
+    var totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
+
+    if (posPurchasePage > totalPages) posPurchasePage = totalPages;
+
+    var start = (posPurchasePage - 1) * pageSize;
+    var pageRows = rows.slice(start, start + pageSize);
+
+    var totalAmount = 0;
+
+    $.each(rows, function (i, row) {
+        totalAmount += parseFloat(row.amount) || 0;
     });
 
+    var html = '';
+
+    html += '<div class="table-responsive purchase-table-wrap">';
+    html += '<table class="table table-bordered table-striped purchase-table">';
+    html += '<thead><tr>';
+
+    html += '<th class="text-center"><input type="checkbox" id="purchase_check_page"></th>';
+    html += '<th class="text-center">#</th>';
+    html += '<th>Ngày nhập <i class="fa fa-sort text-primary"></i></th>';
+    html += '<th>Tên hàng hóa / Nội dung nhập</th>';
+    html += '<th class="text-right">Số tiền (VNĐ)</th>';
+    html += '<th>File đính kèm</th>';
+    html += '<th class="text-center">Thao tác</th>';
+
+    html += '</tr></thead><tbody>';
+
+    if (!pageRows.length) {
+        html += '<tr><td colspan="7" class="text-center text-muted">';
+        html += 'Không có dữ liệu nhập hàng.';
+        html += '</td></tr>';
+    }
+
+    $.each(pageRows, function (i, row) {
+
+        var id = parseInt(row.id, 10);
+        var date = purchaseEscape(row.purchase_date || '');
+        var name = purchaseEscape(row.item_name || '');
+        var amount = parseFloat(row.amount) || 0;
+        var checked = posPurchaseSelected[id] ? ' checked' : '';
+
+        html += '<tr data-id="' + id + '">';
+
+        html += '<td class="text-center">';
+        html += '<input type="checkbox" class="purchase-row-check" value="' + id + '"' + checked + '>';
+        html += '</td>';
+
+        html += '<td class="text-center">' + (start + i + 1) + '</td>';
+
+        html += '<td class="purchase-edit-cell">';
+        html += '<span class="purchase-edit-value" data-field="purchase_date" data-value="' + date + '">';
+        html += purchaseDateDisplay(row.purchase_date);
+        html += '</span></td>';
+
+        html += '<td class="purchase-edit-cell">';
+        html += '<span class="purchase-edit-value" data-field="item_name" data-value="' + name + '">';
+        html += name;
+        html += '</span></td>';
+
+        html += '<td class="text-right purchase-edit-cell">';
+        html += '<span class="purchase-edit-value purchase-money" data-field="amount" data-value="' + amount + '">';
+        html += purchaseMoney(amount);
+        html += '</span></td>';
+
+        
+
+        html += '<td class="text-center">';
+
+        if (row.attachment) {
+
+            var fileName = purchaseEscape(row.attachment);
+            var extension = row.attachment.split('.').pop().toLowerCase();
+
+            var fileIcon = 'fa-file-o';
+            var iconColor = '#64748b';
+            var fileType = 'Tệp đính kèm';
+
+            if (['jpg', 'jpeg', 'png'].indexOf(extension) !== -1) {
+                fileIcon = 'fa-file-image-o';
+                iconColor = '#1684c7';
+                fileType = 'Hình ảnh';
+            } else if (extension === 'pdf') {
+                fileIcon = 'fa-file-pdf-o';
+                iconColor = '#dc3545';
+                fileType = 'PDF';
+            } else if (['xls', 'xlsx'].indexOf(extension) !== -1) {
+                fileIcon = 'fa-file-excel-o';
+                iconColor = '#198754';
+                fileType = 'Excel';
+            } else if (['doc', 'docx'].indexOf(extension) !== -1) {
+                fileIcon = 'fa-file-word-o';
+                iconColor = '#2878c7';
+                fileType = 'Word';
+            }
+
+            var fileUrl = "<?=base_url('assets/uploads/pos_purchases/');?>"
+                + encodeURIComponent(row.attachment);
+
+            html += '<a href="' + fileUrl + '" target="_blank" download="' + fileName + '"';
+            html += ' title="' + fileType + '" style="font-size:22px;color:' + iconColor + ';">';
+            html += '<i class="fa ' + fileIcon + '"></i>';
+            html += '</a>';
+
+        } else {
+            html += '<span class="text-muted">—</span>';
+        }
+
+        html += '</td>';
+
+        html += '<td class="text-center">';
+        html += '<button type="button" class="btn btn-danger btn-sm purchase-delete-one" title="Xóa phiếu">';
+        html += '<i class="fa fa-trash"></i></button>';
+        html += '</td>';
+
+        html += '</tr>';
+    });
+
+    html += '</tbody>';
+
+    html += '<tfoot><tr class="purchase-total-row">';
+
+    html += '<th colspan="4" class="text-right">';
+    html += 'TỔNG CỘNG';
+    html += '</th>';
+
+    html += '<th class="text-right">';
+    html += purchaseMoney(totalAmount) + ' đ';
+    html += '</th>';
+
+    // Ô File đính kèm
+    html += '<th></th>';
+
+    // Ô Thao tác
+    html += '<th></th>';
+
+    html += '</tr></tfoot>';
+
+    html += '</table></div>';
+
+    html += '<div class="purchase-table-footer">';
+
+    html += '<div class="purchase-bulk-actions">';
+    html += '<label><input type="checkbox" id="purchase_check_all_bottom"> Chọn tất cả trang này</label>';
+    html += '<button type="button" id="btn_delete_selected_purchase" class="btn btn-danger">';
+    html += '<i class="fa fa-trash"></i> XÓA ĐÃ CHỌN</button>';
+    html += '</div>';
+
+    html += '<div class="purchase-pagination">';
+    html += '<span>Hiển thị</span>';
+    html += '<select id="purchase_page_size" class="form-control">';
+    [10, 25, 50, 100].forEach(function (n) {
+        html += '<option value="' + n + '"' +
+            (pageSize === n ? ' selected' : '') + '>' + n + '</option>';
+    });
+    html += '</select>';
+    html += '<span>dòng / Trang</span>';
+
+    html += '<button class="btn btn-default purchase-page-btn" data-page="1" ' +
+        (posPurchasePage === 1 ? 'disabled' : '') + '>«</button>';
+
+    html += '<button class="btn btn-default purchase-page-btn" data-page="' +
+        Math.max(1, posPurchasePage - 1) + '" ' +
+        (posPurchasePage === 1 ? 'disabled' : '') + '>‹</button>';
+
+    var fromPage = Math.max(1, posPurchasePage - 2);
+    var toPage = Math.min(totalPages, fromPage + 4);
+
+    for (var p = fromPage; p <= toPage; p++) {
+        html += '<button class="btn purchase-page-btn ' +
+            (p === posPurchasePage ? 'btn-primary' : 'btn-default') +
+            '" data-page="' + p + '">' + p + '</button>';
+    }
+
+    html += '<button class="btn btn-default purchase-page-btn" data-page="' +
+        Math.min(totalPages, posPurchasePage + 1) + '" ' +
+        (posPurchasePage === totalPages ? 'disabled' : '') + '>›</button>';
+
+    html += '<button class="btn btn-default purchase-page-btn" data-page="' +
+        totalPages + '" ' +
+        (posPurchasePage === totalPages ? 'disabled' : '') + '>»</button>';
+
+    html += '</div></div>';
+
+    $('#posPurchaseListContainer').html(html);
 }
+
+
+// Click vào ngày / tên / tiền để sửa trực tiếp
+$(document).on('click', '.purchase-edit-value', function () {
+
+    var $span = $(this);
+    var $cell = $span.closest('td');
+    var field = $span.data('field');
+    var oldValue = $span.attr('data-value');
+
+    if ($cell.find('.purchase-inline-input').length) return;
+
+    var inputType = field === 'amount' ? 'text' : 'text';
+    var displayValue = field === 'purchase_date'
+        ? purchaseDateDisplay(oldValue)
+        : oldValue;
+
+    var html = '<div class="purchase-inline-editor">';
+
+    html += '<input type="' + inputType + '" class="form-control purchase-inline-input"';
+    html += ' data-field="' + field + '" value="' + purchaseEscape(displayValue) + '">';
+
+    html += '<button type="button" class="btn btn-success btn-sm purchase-save-field">';
+    html += '<i class="fa fa-save"></i></button>';
+
+    html += '<button type="button" class="btn btn-default btn-sm purchase-cancel-field">';
+    html += '<i class="fa fa-times"></i></button>';
+
+    html += '</div>';
+
+    $cell.html(html);
+
+    var $input = $cell.find('.purchase-inline-input');
+
+    if (field === 'purchase_date' && typeof $.fn.datepicker === 'function') {
+        $input.datepicker({
+            dateFormat: 'dd/mm/yy',
+            changeMonth: true,
+            changeYear: true,
+            firstDay: 1
+        });
+    }
+
+    $input.focus().select();
+});
+
+
+// Lưu một trường
+function savePurchaseInlineField($button) {
+
+    var $row = $button.closest('tr');
+    var $input = $row.find('.purchase-inline-input');
+
+    var id = $row.data('id');
+    var field = $input.data('field');
+    var value = $.trim($input.val());
+
+    if (field === 'purchase_date') {
+        value = purchaseDateISO(value);
+    }
+
+    if (field === 'item_name' && !value) {
+        bootbox.alert('Tên hàng không được để trống.');
+        return;
+    }
+
+    if (field === 'amount') {
+        value = value.replace(/[^0-9]/g, '');
+
+        if (!value || parseFloat(value) <= 0) {
+            bootbox.alert('Số tiền không hợp lệ.');
+            return;
+        }
+    }
+
+    if (!value) {
+        bootbox.alert('Dữ liệu không hợp lệ.');
+        return;
+    }
+
+    $button.prop('disabled', true)
+        .html('<i class="fa fa-spinner fa-spin"></i>');
+
+    var payload = {
+        id: id,
+        field: field,
+        value: value
+    };
+
+    payload[csrfName] = csrfHash;
+
+    $.ajax({
+        type: 'POST',
+        url: "<?=admin_url('pos/updatePosPurchase');?>",
+        data: payload,
+        dataType: 'json',
+
+        success: function (data) {
+
+            if (data && data.csrf_hash) csrfHash = data.csrf_hash;
+
+            if (!data || !data.status) {
+                bootbox.alert(data && data.message ? data.message : 'Không cập nhật được.');
+                renderPosPurchaseTable();
+                return;
+            }
+
+            // Tải lại để cập nhật tổng tiền và tự sắp xếp ngày mới nhất
+            loadPosPurchaseList();
+        },
+
+        error: function (xhr) {
+            console.log('updatePosPurchase:', xhr.responseText);
+            bootbox.alert('Lỗi kết nối khi cập nhật.');
+            renderPosPurchaseTable();
+        }
+    });
+}
+
+$(document).on('click', '.purchase-save-field', function () {
+    savePurchaseInlineField($(this));
+});
+
+$(document).on('click', '.purchase-cancel-field', function () {
+    renderPosPurchaseTable();
+});
+
+$(document).on('keydown', '.purchase-inline-input', function (e) {
+
+    if (e.which === 13) {
+        e.preventDefault();
+        $(this).closest('td').find('.purchase-save-field').click();
+    }
+
+    if (e.which === 27) {
+        renderPosPurchaseTable();
+    }
+});
+
+
+// Checkbox từng dòng
+$(document).on('change', '.purchase-row-check', function () {
+
+    var id = $(this).val();
+
+    if (this.checked) {
+        posPurchaseSelected[id] = true;
+    } else {
+        delete posPurchaseSelected[id];
+    }
+});
+
+
+// Chọn tất cả dòng đang hiển thị
+$(document).on('change', '#purchase_check_page, #purchase_check_all_bottom', function () {
+
+    var checked = this.checked;
+
+    $('.purchase-row-check').each(function () {
+        $(this).prop('checked', checked);
+
+        var id = $(this).val();
+
+        if (checked) {
+            posPurchaseSelected[id] = true;
+        } else {
+            delete posPurchaseSelected[id];
+        }
+    });
+
+    $('#purchase_check_page, #purchase_check_all_bottom').prop('checked', checked);
+});
+
+
+// Chuyển trang
+$(document).on('click', '.purchase-page-btn', function () {
+    posPurchasePage = parseInt($(this).data('page'), 10) || 1;
+    renderPosPurchaseTable();
+});
+
+$(document).on('change', '#purchase_page_size', function () {
+    posPurchasePageSize = parseInt($(this).val(), 10) || 25;
+    posPurchasePage = 1;
+    renderPosPurchaseTable();
+});
+
+
+// Tìm nhanh ngay khi gõ
+$(document).on('input', '#purchase_quick_search', function () {
+    posPurchasePage = 1;
+    renderPosPurchaseTable();
+});
+
+$(document).on('click', '#purchase_clear_search', function () {
+    $('#purchase_quick_search').val('');
+    posPurchasePage = 1;
+    renderPosPurchaseTable();
+});
+
+
+// Xóa một phiếu
+$(document).on('click', '.purchase-delete-one', function () {
+
+    var id = $(this).closest('tr').data('id');
+
+    bootbox.confirm('Bạn chắc chắn muốn xóa phiếu nhập này?', function (yes) {
+
+        if (!yes) return;
+
+        var payload = {id: id};
+        payload[csrfName] = csrfHash;
+
+        $.post(
+            "<?=admin_url('pos/deletePosPurchase');?>",
+            payload,
+            function (data) {
+
+                if (data && data.csrf_hash) csrfHash = data.csrf_hash;
+
+                if (!data || !data.status) {
+                    bootbox.alert(data && data.message ? data.message : 'Không xóa được.');
+                    return;
+                }
+
+                loadPosPurchaseList();
+
+            },
+            'json'
+        );
+    });
+});
+
+
+// Xóa nhiều phiếu
+$(document).on('click', '#btn_delete_selected_purchase', function () {
+
+    var ids = Object.keys(posPurchaseSelected);
+
+    if (!ids.length) {
+        bootbox.alert('Bạn chưa chọn phiếu cần xóa.');
+        return;
+    }
+
+    bootbox.confirm('Bạn chắc chắn muốn xóa ' + ids.length + ' phiếu đã chọn?', function (yes) {
+
+        if (!yes) return;
+
+        var payload = {ids: ids};
+        payload[csrfName] = csrfHash;
+
+        $.ajax({
+            type: 'POST',
+            url: "<?=admin_url('pos/deletePosPurchases');?>",
+            data: payload,
+            dataType: 'json',
+
+            success: function (data) {
+
+                if (data && data.csrf_hash) csrfHash = data.csrf_hash;
+
+                if (!data || !data.status) {
+                    bootbox.alert(data && data.message ? data.message : 'Không xóa được.');
+                    return;
+                }
+
+                posPurchaseSelected = {};
+                showPosPurchaseToast(
+                    data.message || 'Đã lưu nhập hàng thành công.',
+                    'success'
+                );
+                loadPosPurchaseList();
+            },
+
+            error: function (xhr) {
+                console.log('deletePosPurchases:', xhr.responseText);
+                bootbox.alert('Lỗi kết nối khi xóa phiếu.');
+            }
+        });
+    });
+});
+
+
+// Khởi tạo Datepicker cho bộ lọc và xuất Excel
+function initPurchaseExportYearPicker() {
+
+    var $year = $('#purchase_export_year');
+
+    if (!$year.length) return;
+
+    // Mặc định năm hiện tại
+    var currentYear = new Date().getFullYear();
+
+    if (!$year.val()) {
+        $year.val(currentYear);
+    }
+
+    if ($year.hasClass('hasDatepicker')) return;
+
+    $year.datepicker({
+        dateFormat: 'yy',
+        changeYear: true,
+        changeMonth: true,
+        showButtonPanel: true,
+        yearRange: (currentYear - 10) + ':' + (currentYear + 5),
+        defaultDate: new Date(),
+
+        onClose: function () {
+            var selectedYear = $(this).val();
+
+            if (!/^\d{4}$/.test(selectedYear)) {
+                $(this).val(currentYear);
+            }
+        }
+    });
+}
+
+$(document).ready(function () {
+    initPurchaseFilterDatepicker();
+    initPurchaseExportYearPicker();
+    loadPosPurchaseWarehouses();
+});
+
+// Khi mở menu xuất Excel, đồng bộ kho và năm
+$(document).on('shown.bs.dropdown', '.purchase-export', function () {
+    loadPosPurchaseWarehouses();
+    initPurchaseExportYearPicker();
+});
 
 
 // Khi chuyển sang tab danh sách
 $(document).on('shown.bs.tab', 'a[href="#posPurchaseListTab"]', function () {
+    initPurchaseFilterDatepicker();
     loadPosPurchaseList();
 });
 
+// Khi quay lại tab NHẬP HÀNG thì focus tên hàng
+$(document).on(
+    'shown.bs.tab',
+    'a[href="#posPurchaseEntryTab"]',
+    function () {
 
-// Lọc danh sách
+        setTimeout(function () {
+            $('#purchase_item_name').trigger('focus');
+        }, 150);
+
+    }
+);
+
+// Nút TÌM KIẾM chỉ áp dụng khoảng ngày
 $(document).on('click', '#btn_filter_pos_purchase', function () {
     loadPosPurchaseList();
 });
 
 
+/* CHỌN NHIỀU QUÝ HOẶC CẢ NĂM */
+
+// Mặc định chọn quý hiện tại
+$(document).ready(function () {
+    var currentQuarter = Math.ceil((new Date().getMonth() + 1) / 3);
+
+    $('.purchase-quarter-check').prop('checked', false);
+    $('.purchase-quarter-check[value="' + currentQuarter + '"]')
+        .prop('checked', true);
+});
+
+// Chọn Cả năm
+$(document).on('change', '#purchase_export_all_year', function () {
+    var checked = $(this).is(':checked');
+
+    $('.purchase-quarter-check').prop('checked', checked);
+});
+
+// Khi thay đổi từng quý
+$(document).on('change', '.purchase-quarter-check', function () {
+
+    var total = $('.purchase-quarter-check').length;
+    var selected = $('.purchase-quarter-check:checked').length;
+
+    $('#purchase_export_all_year').prop(
+        'checked',
+        total === selected
+    );
+});
+
+
 // Mở form xuất Excel
+
 $(document).on('click', '#btn_export_pos_purchase', function () {
 
-    var warehouseId = $('#purchase_export_warehouse').val();
-    var quarter = $('#purchase_export_quarter').val();
+    var warehouseId = loadPosPurchaseWarehouses();
     var year = $('#purchase_export_year').val();
+
+    var quarters = [];
+
+    $('.purchase-quarter-check:checked').each(function () {
+        quarters.push($(this).val());
+    });
+
+    if (!warehouseId) {
+        showPosPurchaseToast('Không xác định được kho hiện tại.', 'error');
+        return;
+    }
+
+    if (!quarters.length) {
+        showPosPurchaseToast('Bạn chưa chọn kỳ báo cáo.', 'error');
+        return;
+    }
+
+    if (!year || !/^\d{4}$/.test(year)) {
+        showPosPurchaseToast('Năm báo cáo không hợp lệ.', 'error');
+        return;
+    }
+
+    var period = $('#purchase_export_all_year').is(':checked')
+        ? 'all'
+        : quarters.join(',');
 
     var url =
         "<?=admin_url('pos/exportPosPurchaseExcel');?>"
         + '?warehouse_id=' + encodeURIComponent(warehouseId)
-        + '&quarter=' + encodeURIComponent(quarter)
+        + '&quarters=' + encodeURIComponent(period)
         + '&year=' + encodeURIComponent(year);
 
     window.open(url, '_blank');
 
 });
 
+
+
+// ENTER ĐỂ LƯU PHIẾU NHẬP HÀNG
+$(document).on(
+    'keydown',
+    '#posPurchaseForm input:not([type="file"])',
+    function (e) {
+
+        if (e.key !== 'Enter') return;
+
+        // Nếu đang chọn gợi ý tên hàng thì giữ chức năng chọn gợi ý
+        if (
+            this.id === 'purchase_item_name' &&
+            $('#purchase_item_suggestions').is(':visible') &&
+            selectedPurchaseItemIndex >= 0
+        ) {
+            return;
+        }
+
+        e.preventDefault();
+
+        $('#posPurchaseForm').trigger('submit');
+    }
+);
 
 </script>
 <style>
@@ -8311,6 +9057,55 @@ $(document).on('click', '#btn_export_pos_purchase', function () {
 #posPurchaseListContainer .table-responsive {
     max-height: 450px;
     overflow: auto;
+}
+/* CỐ ĐỊNH DÒNG TỔNG CỘNG KHI CUỘN */
+#posPurchaseListContainer .purchase-table tfoot {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+}
+
+#posPurchaseListContainer .purchase-table tfoot th {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    background: #eaf2fa !important;
+    color: #263f56;
+    font-weight: 800;
+    height: 52px;
+    vertical-align: middle;
+    border-top: 2px solid #8daac5 !important;
+    box-shadow: 0 -2px 5px rgba(0,0,0,.06);
+}
+
+/* THÔNG BÁO SỔ NHẬP HÀNG */
+#posPurchaseToast {
+    display: none;
+    position: fixed;
+    top: 90px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 200000;
+    min-width: 320px;
+    max-width: 90%;
+    padding: 16px 25px;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 600;
+    text-align: center;
+    box-shadow: 0 5px 20px rgba(0,0,0,.18);
+}
+
+#posPurchaseToast.success {
+    background: #e4f5e8;
+    color: #218342;
+    border: 1px solid #8ac99a;
+}
+
+#posPurchaseToast.error {
+    background: #fff0f0;
+    color: #c9302c;
+    border: 1px solid #e6a2a2;
 }
 
 </style>
