@@ -3821,56 +3821,80 @@ class Pos extends MY_Controller
     XUẤT SỔ NHẬP HÀNG THEO QUÝ
     ========================================================= */
 
+    
     public function exportPosPurchaseExcel()
     {
-        
-        $warehouse_id = (int) $this->input->get('warehouse_id');
-        $quarters_raw = trim($this->input->get('quarters'));
-        $year = (int) $this->input->get('year');
+        // Nhận danh sách kho: 3 hoặc 3,4,5
+        $warehouse_ids_raw = trim(
+            (string) $this->input->get('warehouse_ids')
+        );
 
-        if ($warehouse_id <= 0 || $year < 2000 || $year > 2100) {
-            show_error('Thông tin kho hoặc năm không hợp lệ.');
-            return;
+        // Tương thích URL cũ
+        if ($warehouse_ids_raw === '') {
+            $warehouse_ids_raw = trim(
+                (string) $this->input->get('warehouse_id')
+            );
         }
 
-        // Xác định các quý được chọn
-        if ($quarters_raw === 'all') {
-
-            $selected_quarters = array(1, 2, 3, 4);
-            $period_label = 'Cả năm';
-
-        } else {
-
-            $selected_quarters = array_unique(
-                array_map('intval', explode(',', $quarters_raw))
-            );
-
-            $selected_quarters = array_values($selected_quarters);
-
-            foreach ($selected_quarters as $q) {
-                if ($q < 1 || $q > 4) {
-                    show_error('Kỳ báo cáo không hợp lệ.');
-                    return;
-                }
+        $warehouse_ids = array_values(array_unique(array_filter(
+            array_map('intval', explode(',', $warehouse_ids_raw)),
+            function ($id) {
+                return $id > 0;
             }
+        )));
 
-            sort($selected_quarters);
+        // Tài khoản thường chỉ được xuất kho được phân quyền
+        if (!$this->Owner && !$this->Admin) {
 
-            if (empty($selected_quarters)) {
-                show_error('Bạn chưa chọn quý báo cáo.');
+            $userWarehouseId = (int) $this->session->userdata('warehouse_id');
+
+            if ($userWarehouseId <= 0) {
+                show_error('Tài khoản chưa được phân quyền kho.');
                 return;
             }
 
-            $labels = array();
-
-            foreach ($selected_quarters as $q) {
-                $labels[] = 'Quý ' . $q;
-            }
-
-            $period_label = implode(', ', $labels);
+            // Bỏ qua danh sách kho gửi từ trình duyệt
+            $warehouse_ids = array($userWarehouseId);
         }
 
-        // Xác định các tháng cần lấy
+        // Nhận nhiều quý: 1,2,3 hoặc 4 hoặc all
+        $quarters_raw = trim(
+            (string) $this->input->get('quarters')
+        );
+
+        // Tương thích URL cũ
+        if ($quarters_raw === '') {
+            $quarters_raw = trim(
+                (string) $this->input->get('quarter')
+            );
+        }
+
+        if ($quarters_raw === 'all') {
+            $selected_quarters = array(1, 2, 3, 4);
+        } else {
+            $selected_quarters = array_values(array_unique(array_filter(
+                array_map('intval', explode(',', $quarters_raw)),
+                function ($q) {
+                    return $q >= 1 && $q <= 4;
+                }
+            )));
+        }
+
+        $year = (int) $this->input->get('year');
+
+        if (
+            empty($warehouse_ids) ||
+            empty($selected_quarters) ||
+            $year < 2000 ||
+            $year > 2100
+        ) {
+            show_error('Thông tin kho, quý hoặc năm không hợp lệ.');
+            return;
+        }
+
+        sort($selected_quarters);
+
+        // Tạo danh sách tháng thuộc các quý đã chọn
         $selected_months = array();
 
         foreach ($selected_quarters as $q) {
@@ -3881,7 +3905,7 @@ class Pos extends MY_Controller
             }
         }
 
-        $selected_months = array_unique($selected_months);
+        $selected_months = array_values(array_unique($selected_months));
 
         $start_month = min($selected_months);
         $end_month = max($selected_months);
@@ -3893,31 +3917,29 @@ class Pos extends MY_Controller
             strtotime(sprintf('%04d-%02d-01', $year, $end_month))
         );
 
-        // Nạp thư viện Excel hiện có của hệ thống
+        // Nạp thư viện Excel của hệ thống
         $this->load->library('excel');
 
         $spreadsheet = $this->excel;
 
-        if (!$spreadsheet || !is_object($spreadsheet)) {
-            show_error('Không khởi tạo được đối tượng Excel.');
+        if (!is_object($spreadsheet)) {
+            show_error('Không khởi tạo được thư viện Excel.');
             return;
         }
 
-
-        // Lấy kho từ sma_warehouses
+        // Lấy đúng các kho được chọn
         $this->db->select('id, name');
         $this->db->from('warehouses');
-
-        if ($warehouse_id > 0) {
-            $this->db->where('id', $warehouse_id);
-        }
+        $this->db->where_in('id', $warehouse_ids);
 
         $warehouses = $this->db->get()->result();
 
         if (!$warehouses) {
-            show_error('Không tìm thấy kho.');
+            show_error('Không tìm thấy kho được chọn.');
             return;
         }
+
+
 
         $spreadsheet->removeSheetByIndex(0);
 
@@ -3925,49 +3947,77 @@ class Pos extends MY_Controller
 
         foreach ($warehouses as $warehouse) {
 
-            // Ánh xạ theo NAME của sma_warehouses
-            $warehouse_name = mb_strtolower(trim($warehouse->name), 'UTF-8');
+            // Mỗi kho được chọn sẽ có một Sheet riêng
+            $sheet_name = preg_replace(
+                '/[\\\\\\/\\?\\*\\[\\]:]/',
+                '-',
+                trim($warehouse->name)
+            );
 
-            if (strpos($warehouse_name, 'ba-ni') !== false) {
-                $sheet_name = 'BA-NI';
-            } elseif (strpos($warehouse_name, 'mini') !== false) {
-                $sheet_name = 'MINI';
-            } else {
-                continue;
-            }
+            $sheet_name = mb_substr($sheet_name, 0, 25, 'UTF-8');
 
+            // Thêm ID để tránh trùng tên Sheet
+            //$sheet_name .= '-' . $warehouse->id;
+
+            
             $sheet = $spreadsheet->createSheet();
             $sheet->setTitle($sheet_name);
 
-            $sheet->mergeCells('A1:D1');
-            $sheet->setCellValue('A1', 'SỔ NHẬP HÀNG HÓA, DỊCH VỤ');
+            // =====================================
+            // PHẦN THÔNG TIN HỘ KINH DOANH
+            // =====================================
 
-            $sheet->mergeCells('A2:D2');
+            $sheet->mergeCells('A1:C1');
             $sheet->setCellValue(
-                'A2',
-                'Kho: ' . $warehouse->name
+                'A1',
+                "HỘ, CÁ NHÂN KINH DOANH: HKD BA-NI MINI\n" .
+                "Mã số thuế: 092184008757\n" .
+                "Địa chỉ: 79A Lý Tự Trọng, P. Ninh Kiều, TP. Cần Thơ"
             );
 
             $sheet->mergeCells('A3:D3');
+            $sheet->setCellValue('A3', 'SỔ NHẬP HÀNG HÓA, DỊCH VỤ');
+
+            $sheet->mergeCells('A4:D4');
             $sheet->setCellValue(
-                'A3',
-                'Kỳ kê khai: ' . $period_label . ' năm ' . $year
+                'A4',
+                'Địa điểm kinh doanh: 79A Lý Tự Trọng, P. Ninh Kiều, TP. Cần Thơ'
             );
 
-            $sheet->setCellValue('A5', 'Chứng từ');
-            $sheet->setCellValue('A6', 'Số hiệu');
-            $sheet->setCellValue('B6', 'Ngày, tháng');
-            $sheet->setCellValue('C5', 'Diễn giải');
-            $sheet->setCellValue('D5', 'Số tiền');
+            $sheet->mergeCells('A5:D5');
+            $sheet->setCellValue(
+                'A5',
+                'Kỳ kê khai: ' . $year
+            );
 
-            $sheet->setCellValue('A7', 'A');
-            $sheet->setCellValue('B7', 'B');
-            $sheet->setCellValue('C7', 'C');
-            $sheet->setCellValue('D7', 1);
+            // =====================================
+            // PHẦN TIÊU ĐỀ BẢNG
+            // =====================================
 
-            // Tổng tiền từng ngày trong quý
+            $sheet->mergeCells('A7:B7');
+            $sheet->mergeCells('C7:C8');
+            $sheet->mergeCells('D7:D8');
+
+            $sheet->setCellValue('A7', 'Chứng từ');
+            $sheet->setCellValue('A8', 'Số hiệu');
+            $sheet->setCellValue('B8', 'Ngày, tháng');
+            $sheet->setCellValue('C7', 'Diễn giải');
+            $sheet->setCellValue('D7', 'Số tiền');
+
+            $sheet->setCellValue('A9', 'A');
+            $sheet->setCellValue('B9', 'B');
+            $sheet->setCellValue('C9', 'C');
+            $sheet->setCellValue('D9', 1);
+
+            // =====================================
+            // LẤY DỮ LIỆU NHẬP HÀNG THEO NGÀY
+            // =====================================
+
             $daily = $this->db
-                ->select('purchase_date, SUM(amount) AS total_amount', false)
+                ->select(
+                    'purchase_date, SUM(amount) AS total_amount',
+                    false
+                )
                 ->where('warehouse_id', $warehouse->id)
                 ->where('purchase_date >=', $date_from)
                 ->where('purchase_date <=', $date_to)
@@ -3979,79 +4029,223 @@ class Pos extends MY_Controller
             $daily_map = array();
 
             foreach ($daily as $item) {
-                $daily_map[$item->purchase_date] = (float) $item->total_amount;
+                $daily_map[$item->purchase_date] =
+                    (float) $item->total_amount;
             }
 
-            $row = 8;
+            // =====================================
+            // GHI TỪNG NGÀY THUỘC CÁC QUÝ ĐÃ CHỌN
+            // =====================================
+
+            $row = 10;
             $grand_total = 0;
 
-            $period = new DatePeriod(
-                new DateTime($date_from),
-                new DateInterval('P1D'),
-                (new DateTime($date_to))->modify('+1 day')
-            );
+            foreach ($selected_months as $month) {
 
-            foreach ($period as $day) {
-
-                $date = $day->format('Y-m-d');
-
-                // Chỉ lấy các tháng thuộc quý đã chọn
-                if (!in_array((int)$day->format('n'), $selected_months, true)) {
-                    continue;
-                }
-
-                // Chỉ ghi ngày có phát sinh nhập hàng
-                if (!isset($daily_map[$date])) {
-                    continue;
-                }
-
-                $amount = $daily_map[$date];
-                $grand_total += $amount;
-
-                $sheet->setCellValue('A' . $row, '');
-                $sheet->setCellValue(
-                    'B' . $row,
-                    PHPExcel_Shared_Date::PHPToExcel($day)
+                $month_start = new DateTime(
+                    sprintf('%04d-%02d-01', $year, $month)
                 );
-                $sheet->setCellValue(
-                    'C' . $row,
-                    'Nhập hàng ngày ' . $day->format('d/m/Y')
-                );
-                $sheet->setCellValue('D' . $row, $amount);
 
-                $sheet->getStyle('B' . $row)
-                    ->getNumberFormat()
-                    ->setFormatCode('dd/mm/yyyy');
+                $days_in_month = (int) $month_start->format('t');
 
-                $row++;
+                for ($day_number = 1; $day_number <= $days_in_month; $day_number++) {
+
+                    $day = new DateTime(
+                        sprintf('%04d-%02d-%02d', $year, $month, $day_number)
+                    );
+
+                    $date = $day->format('Y-m-d');
+
+                    $sheet->setCellValue('A' . $row, '');
+
+                    $sheet->setCellValue(
+                        'B' . $row,
+                        PHPExcel_Shared_Date::PHPToExcel($day)
+                    );
+
+                    $sheet->setCellValue(
+                        'C' . $row,
+                        '="Nhập hàng ngày "&TEXT(B' . $row . ',"d/m/yyyy")'
+                    );
+
+                    if (isset($daily_map[$date])) {
+
+                        $amount = $daily_map[$date];
+
+                        $sheet->setCellValue('D' . $row, $amount);
+
+                        $grand_total += $amount;
+
+                    } else {
+
+                        $sheet->setCellValue('D' . $row, null);
+                    }
+
+                    $row++;
+                }
             }
 
-            $sheet->setCellValue('C' . $row, 'Tổng cộng');
-            $sheet->setCellValue('D' . $row, $grand_total);
+            // =====================================
+            // TỔNG CỘNG
+            // =====================================
 
-            // Định dạng
-            $sheet->mergeCells('A5:B5');
+            $total_row = $row;
 
-            $sheet->getStyle('A1:D7')->getFont()->setBold(true);
+            $sheet->setCellValue('C' . $total_row, 'Tổng cộng');
 
-            $sheet->getStyle('A5:D7')->getAlignment()
-                ->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_CENTER);
+            $sheet->setCellValue(
+                'D' . $total_row,
+                '=SUM(D10:D' . ($total_row - 1) . ')'
+            );
 
-            $sheet->getStyle('A5:D' . $row)->getBorders()
-                ->getAllBorders()
-                ->setBorderStyle(PHPExcel_Style_Border::BORDER_THIN);
+            // =====================================
+            // PHẦN NGÀY THÁNG VÀ CHỮ KÝ
+            // =====================================
 
-            $sheet->getStyle('D8:D' . $row)
+            $sign_row = $total_row + 1;
+
+            $sheet->setCellValue(
+                'D' . $sign_row,
+                'Ngày ... tháng ... năm ...'
+            );
+
+            $sheet->setCellValue(
+                'D' . ($sign_row + 1),
+                'NGƯỜI ĐẠI DIỆN HỘ KINH DOANH/'
+            );
+
+            $sheet->setCellValue(
+                'D' . ($sign_row + 2),
+                'CÁ NHÂN KINH DOANH'
+            );
+
+            $sheet->setCellValue(
+                'D' . ($sign_row + 3),
+                '(Ký, họ tên, đóng dấu)'
+            );
+
+            // =====================================
+            // ĐỊNH DẠNG GIỐNG FILE MẪU
+            // =====================================
+
+            $font = 'Times New Roman';
+
+            $sheet->getDefaultStyle()->getFont()
+                ->setName($font)
+                ->setSize(10);
+
+            // Phần thông tin đầu trang
+            $sheet->getStyle('A1')
+                ->getFont()
+                ->setBold(true)
+                ->setSize(12);
+
+            $sheet->getStyle('A1')
+                ->getAlignment()
+                ->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_LEFT)
+                ->setVertical(PHPExcel_Style_Alignment::VERTICAL_CENTER)
+                ->setWrapText(true);
+
+            $sheet->getRowDimension(1)->setRowHeight(55.5);
+
+            // Tiêu đề chính
+            $sheet->getStyle('A3')
+                ->getFont()
+                ->setBold(true)
+                ->setSize(12);
+
+            $sheet->getStyle('A3:D5')
+                ->getAlignment()
+                ->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_CENTER)
+                ->setVertical(PHPExcel_Style_Alignment::VERTICAL_CENTER);
+
+            // Tiêu đề bảng
+            $sheet->getStyle('A7:D8')
+                ->getFont()
+                ->setBold(true)
+                ->setSize(10);
+
+            $sheet->getStyle('A7:D9')
+                ->getAlignment()
+                ->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_CENTER)
+                ->setVertical(PHPExcel_Style_Alignment::VERTICAL_CENTER)
+                ->setWrapText(true);
+
+            // Dòng A, B, C, 1
+            $sheet->getStyle('A9:D9')
+                ->getFont()
+                ->setItalic(true);
+
+            // KẺ VIỀN TOÀN BỘ BẢNG TỪ CHỨNG TỪ ĐẾN TỔNG CỘNG
+            $sheet->getStyle('A7:D' . $total_row)->applyFromArray(array(
+                'borders' => array(
+                    'allborders' => array(
+                        'style' => PHPExcel_Style_Border::BORDER_THIN,
+                        'color' => array('rgb' => '000000')
+                    ),
+                    'outline' => array(
+                        'style' => PHPExcel_Style_Border::BORDER_THIN,
+                        'color' => array('rgb' => '000000')
+                    )
+                )
+            ));
+
+            // Dữ liệu ngày tháng
+            $sheet->getStyle('B10:B' . ($total_row - 1))
+                ->getNumberFormat()
+                ->setFormatCode('d/m/yyyy');
+
+            // Số tiền
+            $sheet->getStyle('D9:D' . $total_row)
                 ->getNumberFormat()
                 ->setFormatCode('#,##0');
 
-            $sheet->getStyle('C' . $row . ':D' . $row)
-                ->getFont()->setBold(true);
+            // Căn giữa dữ liệu
+            $sheet->getStyle('A9:D' . $total_row)
+                ->getAlignment()
+                ->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_CENTER)
+                ->setVertical(PHPExcel_Style_Alignment::VERTICAL_CENTER)
+                ->setWrapText(true);
 
-            $sheet->getColumnDimension('A')->setWidth(12);
-            $sheet->getColumnDimension('B')->setWidth(18);
-            $sheet->getColumnDimension('C')->setWidth(35);
-            $sheet->getColumnDimension('D')->setWidth(20);
+            // Dòng tổng cộng
+            $sheet->getStyle('C' . $total_row . ':D' . $total_row)
+                ->getFont()
+                ->setBold(true);
+
+            // Phần ký tên
+            $sheet->getStyle('D' . $sign_row . ':D' . ($sign_row + 3))
+                ->getAlignment()
+                ->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_CENTER);
+
+            $sheet->getStyle('D' . ($sign_row + 1) . ':D' . ($sign_row + 2))
+                ->getFont()
+                ->setBold(true);
+
+            // Độ rộng cột theo mẫu
+            $sheet->getColumnDimension('A')->setWidth(12.28);
+            $sheet->getColumnDimension('B')->setWidth(12.57);
+            $sheet->getColumnDimension('C')->setWidth(48.71);
+            $sheet->getColumnDimension('D')->setWidth(34.28);
+
+            // In vừa trang giấy
+            $sheet->getPageSetup()
+                ->setOrientation(PHPExcel_Worksheet_PageSetup::ORIENTATION_PORTRAIT);
+
+            $sheet->getPageSetup()
+                ->setFitToWidth(1)
+                ->setFitToHeight(0);
+
+            $sheet->getPageSetup()->setPaperSize(
+                PHPExcel_Worksheet_PageSetup::PAPERSIZE_A4
+            );
+
+            $sheet->getPageSetup()->setFitToPage(true);
+
+            $sheet->getPageMargins()
+                ->setTop(0.5)
+                ->setBottom(0.5)
+                ->setLeft(0.35)
+                ->setRight(0.35);
 
             $sheet_count++;
         }
@@ -4063,11 +4257,22 @@ class Pos extends MY_Controller
 
         $spreadsheet->setActiveSheetIndex(0);
 
-        $period_filename = ($quarters_raw === 'all')
-            ? 'Ca_nam'
-            : 'Quy_' . implode('-', $selected_quarters);
+        if (count($selected_quarters) === 4) {
 
-        $filename = 'So_nhap_hang_' . $period_filename . '_' . $year . '.xlsx';
+            // Chọn cả 4 quý
+            $filename = 'SO_NHAP_HANG_' . $year . '.xlsx';
+
+        } else {
+
+            // Chọn một hoặc nhiều quý
+            $quarter_names = array_map(function ($q) {
+                return 'QUI_' . $q;
+            }, $selected_quarters);
+
+            $filename = 'SO_NHAP_HANG_' .
+                implode('_', $quarter_names) .
+                '.xlsx';
+        }
 
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         header('Content-Disposition: attachment;filename="' . $filename . '"');

@@ -5653,75 +5653,85 @@ if (isset($print) && !empty($print)) {
                                 <div class="dropdown-menu dropdown-menu-right purchase-export-box"
                                     id="purchaseExportBox">
 
-                                    <!-- KHO HIỆN TẠI -->
+                                                                        
+                                    <!-- CHỌN KHO -->
                                     <div class="form-group">
-                                        <label>
-                                            <i class="fa fa-warehouse"></i> Kho hiện tại
-                                        </label>
+                                        <label><i class="fa fa-building"></i> Kho hàng</label>
 
-                                        <input type="hidden" id="purchase_export_warehouse">
+                                        <?php if ($Owner || $Admin) { ?>
 
-                                        <div class="purchase-export-warehouse">
-                                            <i class="fa fa-map-marker"></i>
-                                            <span id="purchase_export_warehouse_name">Đang lấy kho...</span>
-                                            <span class="purchase-export-status">ĐANG DÙNG</span>
-                                        </div>
+                                            <label class="purchase-all-option">
+                                                <input type="checkbox" id="purchase_export_all_warehouses" checked>
+                                                <strong>Tất cả kho</strong>
+                                            </label>
+
+                                            <div class="purchase-warehouse-list">
+                                                <?php foreach ($warehouses as $warehouse) { ?>
+                                                    <label class="purchase-warehouse-option">
+                                                        <input
+                                                            type="checkbox"
+                                                            class="purchase-warehouse-check"
+                                                            value="<?= (int)$warehouse->id; ?>" checked
+                                                        >
+                                                        <span><?= htmlspecialchars($warehouse->name, ENT_QUOTES, 'UTF-8'); ?></span>
+                                                    </label>
+                                                <?php } ?>
+                                            </div>
+
+                                        <?php } else { ?>
+
+                                            <div class="purchase-current-warehouse">
+                                                <i class="fa fa-map-marker"></i>
+                                                <?= $current_warehouse
+                                                    ? htmlspecialchars($current_warehouse->name, ENT_QUOTES, 'UTF-8')
+                                                    : 'Kho hiện tại'; ?>
+                                            </div>
+
+                                            <input type="hidden"
+                                                id="purchase_export_fixed_warehouse"
+                                                value="<?= (int)$current_warehouse_id; ?>">
+
+                                        <?php } ?>
                                     </div>
 
-                                    <!-- KỲ BÁO CÁO -->                                    
+                                    <!-- CHỌN QUÝ -->
                                     <div class="form-group">
-                                        <label>
-                                            <i class="fa fa-calendar-check-o"></i> Kỳ báo cáo
-                                        </label>
+                                        <label><i class="fa fa-calendar-check-o"></i> Kỳ báo cáo</label>
 
                                         <div class="purchase-quarter-grid">
-                                            <label class="purchase-quarter-option">
-                                                <input type="checkbox" class="purchase-quarter-check" value="1">
-                                                <span>Quý 1</span>
-                                            </label>
-
-                                            <label class="purchase-quarter-option">
-                                                <input type="checkbox" class="purchase-quarter-check" value="2">
-                                                <span>Quý 2</span>
-                                            </label>
-
-                                            <label class="purchase-quarter-option">
-                                                <input type="checkbox" class="purchase-quarter-check" value="3">
-                                                <span>Quý 3</span>
-                                            </label>
-
-                                            <label class="purchase-quarter-option">
-                                                <input type="checkbox" class="purchase-quarter-check" value="4">
-                                                <span>Quý 4</span>
-                                            </label>
+                                            <?php for ($q = 1; $q <= 4; $q++) { ?>
+                                                <label class="purchase-quarter-option">
+                                                    <input type="checkbox"
+                                                        class="purchase-quarter-check"
+                                                        value="<?= $q; ?>" checked>
+                                                    <span>Quý <?= $q; ?></span>
+                                                </label>
+                                            <?php } ?>
                                         </div>
 
                                         <label class="purchase-all-year-option">
-                                            <input type="checkbox" id="purchase_export_all_year">
-                                            <span><i class="fa fa-calendar"></i> Cả năm</span>
+                                            <input type="checkbox" id="purchase_export_all_year" checked>
+                                            <span>Cả năm</span>
                                         </label>
-
-                                        <small class="purchase-quarter-hint">
-                                            Có thể chọn một hoặc nhiều quý.
-                                        </small>
                                     </div>
 
-
-                                    <!-- NĂM -->
+                                    <!-- CHỌN NĂM -->
                                     <div class="form-group">
-                                        <label>
-                                            <i class="fa fa-calendar"></i> Năm báo cáo
-                                        </label>
+                                        <label><i class="fa fa-calendar"></i> Năm</label>
 
-                                        <div class="purchase-export-year-wrap">
-                                            <i class="fa fa-calendar"></i>
-                                            <input type="text"
-                                                id="purchase_export_year"
-                                                class="form-control"
-                                                autocomplete="off"
-                                                readonly>
-                                        </div>
+                                        <select id="purchase_export_year" class="form-control">
+                                            <?php
+                                            $current_year = (int)date('Y');
+
+                                            for ($y = $current_year - 5; $y <= $current_year + 1; $y++) {
+                                                echo '<option value="' . $y . '" '
+                                                    . ($y === $current_year ? 'selected' : '')
+                                                    . '>' . $y . '</option>';
+                                            }
+                                            ?>
+                                        </select>
                                     </div>
+
 
                                     <button type="button"
                                             id="btn_export_pos_purchase"
@@ -8817,10 +8827,23 @@ $(document).ready(function () {
     loadPosPurchaseWarehouses();
 });
 
-// Khi mở menu xuất Excel, đồng bộ kho và năm
+// Khi mở menu xuất Excel
 $(document).on('shown.bs.dropdown', '.purchase-export', function () {
+
     loadPosPurchaseWarehouses();
     initPurchaseExportYearPicker();
+
+    // Mặc định chọn tất cả kho
+    $('.purchase-warehouse-check').prop('checked', true);
+    $('#purchase_export_all_warehouses').prop('checked', true);
+
+    // Mặc định chọn đủ 4 quý
+    $('.purchase-quarter-check').prop('checked', true);
+    $('#purchase_export_all_year').prop('checked', true);
+
+    // Mặc định năm hiện tại
+    $('#purchase_export_year').val(new Date().getFullYear());
+
 });
 
 
@@ -8849,72 +8872,113 @@ $(document).on('click', '#btn_filter_pos_purchase', function () {
 });
 
 
-/* CHỌN NHIỀU QUÝ HOẶC CẢ NĂM */
 
-// Mặc định chọn quý hiện tại
-$(document).ready(function () {
-    var currentQuarter = Math.ceil((new Date().getMonth() + 1) / 3);
+/* =========================================
+   XUẤT EXCEL - CHỌN KHO VÀ KỲ BÁO CÁO
+========================================= */
 
-    $('.purchase-quarter-check').prop('checked', false);
-    $('.purchase-quarter-check[value="' + currentQuarter + '"]')
-        .prop('checked', true);
+// Phân quyền chọn kho
+var canSelectAllWarehouses = <?= ($Owner || $Admin) ? 'true' : 'false'; ?>;
+
+
+// Không cho Bootstrap đóng dropdown khi click bên trong
+$(document).on('click', '#purchaseExportBox', function (e) {
+    e.stopPropagation();
 });
 
-// Chọn Cả năm
+
+// Chọn tất cả kho
+$(document).on('change', '#purchase_export_all_warehouses', function () {
+    $('.purchase-warehouse-check').prop('checked', this.checked);
+});
+
+
+// Đồng bộ trạng thái tất cả kho
+$(document).on('change', '.purchase-warehouse-check', function () {
+    var total = $('.purchase-warehouse-check').length;
+    var checked = $('.purchase-warehouse-check:checked').length;
+
+    $('#purchase_export_all_warehouses')
+        .prop('checked', total > 0 && total === checked);
+});
+
+
+// Chọn cả năm
 $(document).on('change', '#purchase_export_all_year', function () {
-    var checked = $(this).is(':checked');
-
-    $('.purchase-quarter-check').prop('checked', checked);
+    $('.purchase-quarter-check').prop('checked', this.checked);
 });
 
-// Khi thay đổi từng quý
+
+// Đồng bộ trạng thái cả năm
 $(document).on('change', '.purchase-quarter-check', function () {
-
     var total = $('.purchase-quarter-check').length;
-    var selected = $('.purchase-quarter-check:checked').length;
+    var checked = $('.purchase-quarter-check:checked').length;
 
-    $('#purchase_export_all_year').prop(
-        'checked',
-        total === selected
-    );
+    $('#purchase_export_all_year')
+        .prop('checked', total > 0 && total === checked);
 });
 
 
-// Mở form xuất Excel
+// Xuất Excel
+$(document).on('click', '#btn_export_pos_purchase', function (e) {
 
-$(document).on('click', '#btn_export_pos_purchase', function () {
+    e.preventDefault();
+    e.stopPropagation();
 
-    var warehouseId = loadPosPurchaseWarehouses();
-    var year = $('#purchase_export_year').val();
+    var warehouseIds = [];
 
+    // Owner/Admin: lấy đúng các kho đang được tích
+    if (canSelectAllWarehouses) {
+
+        $('.purchase-warehouse-check:checked').each(function () {
+            warehouseIds.push($(this).val());
+        });
+
+    } else {
+
+        // Tài khoản thường: lấy kho cố định từ server
+        var fixedWarehouse = $('#purchase_export_fixed_warehouse').val();
+
+        if (fixedWarehouse) {
+            warehouseIds.push(fixedWarehouse);
+        }
+    }
+
+
+    // Lấy các quý đang chọn
     var quarters = [];
 
     $('.purchase-quarter-check:checked').each(function () {
         quarters.push($(this).val());
     });
 
-    if (!warehouseId) {
-        showPosPurchaseToast('Không xác định được kho hiện tại.', 'error');
+    var year = $('#purchase_export_year').val();
+
+
+    if (!warehouseIds.length) {
+        alert('Bạn chưa chọn kho hàng.');
         return;
     }
 
     if (!quarters.length) {
-        showPosPurchaseToast('Bạn chưa chọn kỳ báo cáo.', 'error');
+        alert('Bạn chưa chọn kỳ báo cáo.');
         return;
     }
 
-    if (!year || !/^\d{4}$/.test(year)) {
-        showPosPurchaseToast('Năm báo cáo không hợp lệ.', 'error');
+    if (!/^\d{4}$/.test(year)) {
+        alert('Năm báo cáo không hợp lệ.');
         return;
     }
 
+
+    // Đủ 4 quý thì gửi all
     var period = $('#purchase_export_all_year').is(':checked')
         ? 'all'
         : quarters.join(',');
 
-    var url =
-        "<?=admin_url('pos/exportPosPurchaseExcel');?>"
-        + '?warehouse_id=' + encodeURIComponent(warehouseId)
+
+    var url = "<?=admin_url('pos/exportPosPurchaseExcel');?>"
+        + '?warehouse_ids=' + encodeURIComponent(warehouseIds.join(','))
         + '&quarters=' + encodeURIComponent(period)
         + '&year=' + encodeURIComponent(year);
 
@@ -8944,6 +9008,16 @@ $(document).on(
         e.preventDefault();
 
         $('#posPurchaseForm').trigger('submit');
+    }
+);
+
+
+// Không cho Bootstrap đóng form khi bấm bên trong
+$(document).on(
+    'click',
+    '#purchaseExportBox',
+    function (e) {
+        e.stopPropagation();
     }
 );
 
@@ -9016,7 +9090,19 @@ $(document).on(
 
 #posPurchaseModal .modal-content {
     border-radius: 10px;
-    overflow: hidden;
+    overflow: visible !important;
+}
+
+/* Không cắt menu xuất Excel khi bảng có ít dòng */
+#posPurchaseModal .dropdown,
+#posPurchaseModal .purchase-export {
+    position: relative;
+}
+
+#posPurchaseModal #purchaseExportBox {
+    z-index: 11000;
+    max-height: 65vh;
+    overflow-y: auto;
 }
 
 #posPurchaseModal .modal-header {
