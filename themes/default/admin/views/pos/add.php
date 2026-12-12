@@ -5532,56 +5532,54 @@ if (isset($print) && !empty($print)) {
                                     </div>
                                 </div>
 
-                                
-                                <div class="row">
+                              
 
-                                    <!-- SỐ TIỀN -->
-                                    <div class="col-sm-6">
-                                        <div class="form-group">
-                                            <label for="purchase_amount">
-                                                <i class="fa fa-money text-success"></i>
-                                                Số tiền nhập hàng
-                                            </label>
+                                <!-- SỐ TIỀN -->
+                                <div class="col-sm-6">
+                                    <div class="form-group">
+                                        <label for="purchase_amount">
+                                            <i class="fa fa-money text-success"></i>
+                                            Số tiền nhập hàng
+                                        </label>
 
-                                            <div class="input-group">
-                                                <input
-                                                    type="number"
-                                                    min="1"
-                                                    step="1"
-                                                    class="form-control input-lg"
-                                                    id="purchase_amount"
-                                                    name="amount"
-                                                    placeholder="Nhập số tiền..."
-                                                    required
-                                                >
-                                                <span class="input-group-addon">VNĐ</span>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <!-- FILE ĐÍNH KÈM -->
-                                    <div class="col-sm-6">
-                                        <div class="form-group">
-                                            <label for="purchase_attachment">
-                                                <i class="fa fa-paperclip text-primary"></i>
-                                                File đính kèm
-                                            </label>
-
+                                        <div class="input-group">
                                             <input
-                                                type="file"
-                                                class="form-control"
-                                                id="purchase_attachment"
-                                                name="attachment"
-                                                accept=".jpg,.jpeg,.png,.pdf,.doc,.docx,.xls,.xlsx"
+                                                type="text"
+                                                inputmode="numeric"
+                                                class="form-control input-lg"
+                                                id="purchase_amount"
+                                                name="amount"
+                                                placeholder="Nhập số tiền..."
+                                                autocomplete="off"
+                                                required
                                             >
-
-                                            <p class="help-block">
-                                                Có thể đính kèm hình ảnh, PDF hoặc Excel.
-                                            </p>
+                                            <span class="input-group-addon">VNĐ</span>
                                         </div>
                                     </div>
-
                                 </div>
+
+                                <!-- FILE ĐÍNH KÈM -->
+                                <div class="col-sm-6">
+                                    <div class="form-group">
+                                        <label for="purchase_attachment">
+                                            <i class="fa fa-paperclip text-primary"></i>
+                                            File đính kèm
+                                        </label>
+
+                                        <input
+                                            type="file"
+                                            class="form-control"
+                                            id="purchase_attachment"
+                                            name="attachment"
+                                            accept=".jpg,.jpeg,.png,.pdf,.doc,.docx,.xls,.xlsx"
+                                        >
+
+                                        <p class="help-block">
+                                            Có thể đính kèm hình ảnh, PDF hoặc Excel.
+                                        </p>
+                                    </div>
+                                </div>
+
 
 
                             </div>
@@ -7915,7 +7913,12 @@ $(document)
 
                 selectedPurchaseItemIndex = -1;
 
-                return;
+                // Chặn sự kiện Enter phía dưới không chạy tiếp
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+
+                return false;
 
             } else if (e.key === 'Escape') {
 
@@ -8065,14 +8068,7 @@ function showPosPurchaseToast(message, type) {
         .text(message)
         .fadeIn(200)
         .delay(2200)
-        .fadeOut(450, function () {
-
-            // Sau khi thông báo biến mất, focus lại tên hàng
-            if ($('#posPurchaseEntryTab').hasClass('active')) {
-                $('#purchase_item_name').trigger('focus');
-            }
-
-        });
+        .fadeOut(450);
 }
 
 
@@ -8104,9 +8100,26 @@ $(document).on('submit', '#posPurchaseForm', function (e) {
     );
 
     var form = this;
+    var $amount = $('#purchase_amount');
+
+    // Lấy số tiền nguyên, bỏ dấu chấm
+    var amountValue = $amount.val().replace(/\D/g, '');
+
+    if (!amountValue || parseInt(amountValue, 10) <= 0) {
+        showPosPurchaseToast('Vui lòng nhập số tiền hợp lệ.', 'error');
+        $amount.trigger('focus');
+        return false;
+    }
+
+    // Gửi số nguyên lên server
+    $amount.val(amountValue);
+
     var formData = new FormData(form);
 
     formData.append(csrfName, csrfHash);
+
+    // Khôi phục hiển thị có dấu chấm
+    $amount.val(formatPurchaseAmount(amountValue));
 
     var $button = $('#btn_save_pos_purchase');
 
@@ -8154,6 +8167,19 @@ $(document).on('submit', '#posPurchaseForm', function (e) {
 
             $('#purchase_item_suggestions').hide().empty();
             selectedPurchaseItemIndex = -1;
+
+            // Focus lại tên hàng ngay, không chờ thông báo fade
+            setTimeout(function () {
+
+                if ($('#posPurchaseEntryTab').hasClass('active')) {
+
+                    $('#purchase_item_name')
+                        .trigger('focus')
+                        .trigger('select');
+
+                }
+
+            }, 50);
 
             setTimeout(function () {
                 setPurchaseDateToday();
@@ -8986,7 +9012,23 @@ $(document).on('click', '#btn_export_pos_purchase', function (e) {
 
 });
 
+// FORMAT SỐ TIỀN NHẬP HÀNG
+function formatPurchaseAmount(value) {
+    var number = String(value || '').replace(/\D/g, '');
 
+    if (!number) return '';
+
+    return number.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+// Khi gõ: tự thêm dấu chấm hàng nghìn
+$(document).on('input', '#purchase_amount', function () {
+
+    var formatted = formatPurchaseAmount($(this).val());
+
+    $(this).val(formatted);
+
+});
 
 // ENTER ĐỂ LƯU PHIẾU NHẬP HÀNG
 $(document).on(
