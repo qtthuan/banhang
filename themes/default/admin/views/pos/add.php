@@ -7658,36 +7658,6 @@ function setPurchaseDateToday() {
     );
 }
 
-// Khởi tạo lịch chọn ngày
-$(document).ready(function () {
-
-    $('#purchase_date_display').datepicker({
-        dateFormat: 'dd/mm/yy',
-        changeMonth: true,
-        changeYear: true,
-        showAnim: 'fadeIn',
-        showOtherMonths: true,
-        selectOtherMonths: true,
-
-        onSelect: function () {
-
-            var selected = $(this).datepicker('getDate');
-
-            if (!selected) return;
-
-            var yyyy = selected.getFullYear();
-            var mm = String(selected.getMonth() + 1).padStart(2, '0');
-            var dd = String(selected.getDate()).padStart(2, '0');
-
-            $('#purchase_date').val(
-                yyyy + '-' + mm + '-' + dd
-            );
-        }
-    });
-
-    setPurchaseDateToday();
-});
-
 // Mở modal: nếu chưa có ngày thì mặc định hôm nay
 $(document).on('shown.bs.modal', '#posPurchaseModal', function () {
 
@@ -8018,12 +7988,23 @@ function initPurchaseDatepicker() {
         dayNamesMin: ['CN','T2','T3','T4','T5','T6','T7'],
 
         onSelect: function () {
+            var selected = $(this).datepicker('getDate');
+            if (!selected) return;
+
             $('#purchase_date').val(
-                $.datepicker.formatDate(
-                    'yy-mm-dd',
-                    $(this).datepicker('getDate')
-                )
+                $.datepicker.formatDate('yy-mm-dd', selected)
             );
+
+            var itemName = document.getElementById('purchase_item_name');
+
+            // Chuyển focus sau khi Datepicker hoàn tất đóng
+            setTimeout(function () {
+                $('#ui-datepicker-div').hide();
+
+                if (itemName) {
+                    itemName.focus();
+                }
+            }, 100);
         }
     });
 
@@ -9235,6 +9216,56 @@ $(document).on(
     color: #c9302c;
     border: 1px solid #e6a2a2;
 }
+
+/* Ô ngày nhập hàng lớn và dễ nhìn hơn */
+#purchase_date_display {
+    height: 46px !important;
+    font-size: 17px !important;
+    font-weight: 600;
+    padding: 8px 12px;
+    border: 1.5px solid #8a9baa !important;
+    border-radius: 6px;
+}
+
+/* Icon lịch */
+#posPurchaseModal .purchase-date-icon,
+#posPurchaseModal .input-group-addon {
+    min-width: 46px;
+    font-size: 20px !important;
+    cursor: pointer;
+}
+
+/* Giao diện Datepicker lớn hơn */
+#ui-datepicker-div {
+    font-size: 15px !important;
+    width: 290px !important;
+    padding: 10px !important;
+    z-index: 12000 !important;
+}
+
+#ui-datepicker-div .ui-datepicker-title {
+    font-size: 16px;
+    font-weight: 700;
+}
+
+#ui-datepicker-div .ui-datepicker-calendar th {
+    padding: 8px 3px;
+    font-size: 14px;
+}
+
+#ui-datepicker-div .ui-datepicker-calendar td a {
+    padding: 8px 5px;
+    text-align: center;
+    font-size: 15px;
+}
+
+#ui-datepicker-div .ui-datepicker-prev,
+#ui-datepicker-div .ui-datepicker-next {
+    width: 30px;
+    height: 30px;
+    cursor: pointer;
+}
+
 
 </style>
 
